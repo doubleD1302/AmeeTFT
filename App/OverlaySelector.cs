@@ -42,6 +42,12 @@ sealed partial class OverlayManager
     }
     void PositionSelector()
     {
+        if (Scouting && !menuOpen)
+        {
+            selector.Left = frame.Left + 10;
+            selector.Top = frame.Top + 10;
+            return;
+        }
         if (visible && !menuOpen)
         {
             var left = double.IsFinite(panel.Left) ? panel.Left : frame.Left + x;
@@ -103,6 +109,12 @@ sealed partial class OverlayManager
         var handle = new WindowInteropHelper(selector).EnsureHandle();
         SetWindowLong(handle, -20, (GetWindowLong(handle, -20) | 0x08000000) & ~0x20);
         selector.Width = menuOpen ? 403 : visible ? ActionsWidth : 163;
+        if (!menuOpen && Scouting)
+        {
+            selector.Content = SuggestionPanel();
+            PositionSelector();
+            return;
+        }
         if (!menuOpen)
         {
             var launch = ButtonText(visible ? "Thư viện" : "Tất cả đội hình ↗", "Mở thư viện đội hình trong AmeeTFT", OpenMainComps, true);
@@ -129,6 +141,17 @@ sealed partial class OverlayManager
                 actions.Children.Add(launch);
                 actions.Children.Add(closePanel);
                 selector.Content = actions;
+            }
+            else if (Ready)
+            {
+                selector.Width=233;
+                var barActions=new DockPanel();
+                var explore=ButtonText("Gợi ý bài","Xem hướng chơi khác mà vẫn giữ bài đã ghim",Explore);
+                explore.Width=79;
+                explore.Margin=new Thickness(0,0,5,0);
+                barActions.Children.Add(explore);
+                barActions.Children.Add(launch);
+                selector.Content=barActions;
             }
             else selector.Content = launch;
             PositionSelector();

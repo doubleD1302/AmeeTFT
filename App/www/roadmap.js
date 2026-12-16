@@ -140,7 +140,7 @@ export function boardAdvice(db, c, board, trial = false, checkpoint = null) {
   const target = Number(c.style.at(-1)) || 8;
   const priority = [carry, ...c.stars].find(id => has(id) && c.stars.includes(id));
   const rows = [];
-  let title, move, focus = lead;
+  let title, move, brief, focus = lead;
   if (trial) {
     const ranged = U[lead].rng > 2;
     title = lv <= 5 ? "Chuẩn bị cho đợt quái tiếp theo" : lv <= 7 ? "Kiểm tra sức mạnh đội hình" : "Chuẩn bị đối đầu với trùm";
@@ -148,9 +148,12 @@ export function boardAdvice(db, c, board, trial = false, checkpoint = null) {
       ? `Xem hướng quái tiến vào trước khi bắt đầu. Đặt ${name(lead)} ở phía sau, lệch khỏi đường quái áp sát.`
       : `Đặt ${name(lead)} ở cánh để tiếp cận quái sau khi hàng trước đã vào giao tranh.`;
     if (lv >= 8) move = `Quan sát vùng tấn công của trùm. Tách ${name(lead)} khỏi các tướng gây sát thương khác để tránh bị trúng cùng một đòn.`;
+    brief = lv >= 8 ? `Tách ${name(lead)} khỏi các chủ lực khác để tránh đòn diện rộng.` :
+      ranged ? `Đặt ${name(lead)} ở hàng sau, tránh hướng quái lao vào.` : `Đặt ${name(lead)} ở cánh để vào giao tranh sau tuyến trước.`;
   } else if (slow && priority && lv === target) {
     focus = priority;
     title = `Nâng ${name(priority)} lên 3 sao`;
+    brief = `Nếu giữ được máu, chỉ roll phần vàng trên 50. Đủ 3 sao thì lên cấp.`;
     move = `Nếu đội hình vẫn giữ được máu, hãy dùng phần vàng trên 50 để đổi cửa hàng. Khi đã có ${name(priority)} 3 sao, dành vàng lên cấp.`;
   } else if (lv < target) {
     title = slow ? `Tích vàng đến cấp ${target}` : `Giữ máu với ${name(lead)}`;
@@ -158,30 +161,39 @@ export function boardAdvice(db, c, board, trial = false, checkpoint = null) {
       ? `Giữ các bản sao của ${name(priority)} khi gặp trong cửa hàng. Chờ đến cấp ${target} mới tập trung tìm thêm để nâng sao.`
       : `Ưu tiên nâng ${name(lead)} lên 2 sao nếu đã có một cặp. Khi thắng ổn định, dành vàng mua kinh nghiệm để lên cấp ${target}.`;
     if (slow && priority) focus = priority;
+    brief = slow && priority ? `Giữ các bản sao ${name(priority)}. Đến cấp ${target} mới roll để nâng sao.` :
+      `Nếu đã có một cặp, nâng ${name(lead)} lên 2 sao rồi tích vàng lên cấp ${target}.`;
+    if (c.hero && lv <= 4) brief = `Cần lõi ${db.augs[c.hero].n}. Nếu chưa có, ưu tiên giữ các cặp tướng.`;
     if (c.hero && lv <= 4) move = `Hướng này cần lõi ${db.augs[c.hero].n} cho ${name(carry)}. Nếu chưa có lõi, hãy giữ các cặp tướng dễ nâng sao trước.`;
   } else if (has(carry)) {
     title = `Hoàn thiện đội hình ${name(carry)}`;
+    brief = slow && priority ? `Khi ${name(priority)} đạt 3 sao, ưu tiên bổ sung tướng hỗ trợ.` :
+      `Tìm ${name(carry)} 2 sao trước khi lên cấp. Giữ tướng cầm đồ đến khi có người thay.`;
     move = slow && priority
       ? `Khi ${name(priority)} đã đạt 3 sao, ưu tiên bổ sung tướng hỗ trợ. Chỉ tìm thêm bản sao của tướng phụ nếu còn đủ vàng.`
       : `Ưu tiên tìm ${name(carry)} 2 sao trước khi lên cấp tiếp. Chỉ đổi người giữ đồ khi đã có tướng thay thế trên bàn.`;
     if (checkpoint?.adds.length && lv > target) {
       focus = checkpoint.adds[0];
+      brief = `Thêm ${name(focus)} nếu vẫn giữ được các mốc tộc hệ quan trọng.`;
       move = `Có thể bổ sung ${name(focus)} ở cấp ${lv}. Trước khi thay tướng, hãy kiểm tra những mốc tộc hệ đang giúp đội hình giữ máu.`;
     }
   } else {
     title = `Duy trì sát thương với ${name(lead)}`;
+    brief = `Giữ ${name(lead)} trên sân đến khi có ${name(carry)} nhận trang bị.`;
     move = `Nếu chưa tìm được ${name(carry)}, hãy giữ ${name(lead)} trên bàn. Đợi đến khi có người nhận trang bị rồi mới đổi tướng.`;
   }
   if (!trial && checkpoint?.round === "2-5" && front && lv < target) {
     title = "Củng cố hàng trước";
     focus = front.u;
+    brief = `Nếu ${name(front.u)} gục sớm, nâng lên 2 sao trước khi tích vàng lên cấp ${target}.`;
     move = `Nếu ${name(front.u)} thường gục sớm, hãy tìm thêm bản sao để nâng lên 2 sao. Khi hàng trước đã trụ đủ lâu, tiếp tục tích vàng lên cấp ${target}.`;
   }
   if (!trial && checkpoint?.round === "4-2" && slow && lv === target && priority) {
     title = `Kiểm tra tiến độ của ${name(priority)}`;
+    brief = `Roll thêm nếu chỉ thiếu 1–2 bản sao. Nếu bị tranh và còn thiếu nhiều, hãy lên cấp.`;
     move = `Nếu chỉ còn thiếu một hoặc hai bản sao của ${name(priority)}, có thể đổi cửa hàng thêm vài lượt. Nếu còn thiếu nhiều và có người chơi cùng bài, hãy dành vàng lên cấp.`;
   }
-  rows.push([trial ? "Đợt quái" : "Mục tiêu", move, focus]);
+  rows.push([trial ? "Đợt quái" : "Mục tiêu", move, focus, null, {brief}]);
 
   // Only propose a transfer if that specific item is in the eventual build.
   const holder = occupied.find(s => s.u === checkpoint?.owner && s.items.length) ||
@@ -197,7 +209,7 @@ export function boardAdvice(db, c, board, trial = false, checkpoint = null) {
       : recipe?.length === 2
         ? `Ghép ${parts} thành ${item.n} cho ${name(holder.u)}.`
         : `Nếu có ${item.n}, hãy ưu tiên cho ${name(holder.u)} sử dụng trong đội hình này.`;
-    rows.push(["Trang bị", text, key, holder.u]);
+    rows.push(["Trang bị", text, key, holder.u, {transfer: temporary.includes(holder.u) && shared && holder.u !== carry && !has(carry) ? carry : null}]);
   }
   if (front && front.u !== lead) {
     const guard = name(front.u);
@@ -212,7 +224,9 @@ export function boardAdvice(db, c, board, trial = false, checkpoint = null) {
         : `Tránh để ${name(lead)} phải nhận toàn bộ sát thương đầu trận.`);
     rows.push([trial ? "Chống chịu" : "Vị trí", trial
       ? `Để ${guard} chặn hướng quái tiến vào. Nếu ${guard} gục trước khi ${name(lead)} kịp tung chiêu, hãy bổ sung trang bị phòng thủ.`
-      : position, front.u]);
+      : position, front.u, null, trial
+        ? {brief: `Để ${guard} chặn quái. Nếu gục sớm, ưu tiên ghép đồ chống chịu.`}
+        : {guard:cells.indexOf(front), dealer:cells.indexOf(dealer), lead}]);
   }
   return { title, rows };
 }

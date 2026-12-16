@@ -72,6 +72,11 @@ sealed partial class OverlayManager
     }
     void AcceptLevel(int n)
     {
+        if (Scouting)
+        {
+            if (levels.Observe(n)) RefreshSuggestions();
+            return;
+        }
         var old=LevelState;
         if (n!=0) misses=0;
         else misses++;
@@ -91,7 +96,7 @@ sealed partial class OverlayManager
     async void StartScan<T>(Scan scan, int w, int h, int delay, Func<IntPtr, LevelReader, Task<T>> read, Action<T> commit)
     {
         long now = Environment.TickCount64;
-        if (scan.Busy || now < scan.Next || scan.Reader.Unavailable) return;
+        if (scan.Busy || now < scan.Next || scan.Reader.Unavailable && scan != augmentScan) return;
         int version = generation;
         var window = gameWindow;
         scan.Busy = true;
@@ -121,26 +126,26 @@ sealed partial class OverlayManager
         }
         if (visible && carouselOpen && CarouselRound && now - lastCarouselSeen > 45000) ToggleCarousel();
         if (shopMarks.IsVisible && now >= shopMarkUntil) shopMarks.Hide();
-        if (visible && Multiple && automatic)
+        if ((Scouting || visible && Multiple) && automatic)
         {
             var region = labelRegion;
             double ax = levelX, ay = levelY;
             StartScan(levelScan, w, h, missing ? 650 : 340,
                 (window, ocr) => ocr.Read(window, w, h, ax, ay, region), sample =>
                 {
-                    if (!visible || !Multiple || !automatic) return;
+                    if (!automatic || !(Scouting || visible && Multiple)) return;
                     labelRegion = sample.Region;
                     AcceptLevel(sample.Value);
                     if (levels.Pending) levelScan.Next = 0;
                 });
         }
-        if (visible && Ready)
+        if (Scouting || visible && Ready)
         {
             StartScan(roundScan, w, h, 510,
                 (window, ocr) => ocr.ReadRegion(window, w/4, 0, w*37/100, h*8/100, w <= 1800 ? 2 : 1),
                 words =>
                 {
-                    if (!visible) return;
+                    if (!visible && !Scouting) return;
                     ObserveRoundHud(words, w, h);
                     if (roundReads > 0) roundScan.Next = 0;
                 });
@@ -154,13 +159,17 @@ sealed partial class OverlayManager
                 return (new ShopCapture(pixels, x, y, width, height), words);
             }, result =>
             {
-                if (visible && result.Image != null) ShowShopMarks(result.Words, result.Image);
+                if ((visible || Scouting) && result.Image != null) ShowShopMarks(result.Words, result.Image);
             });
         }
-        if (!labelMode && (!visible || shopNamesOnScreen < 2 || augmentTracker.Active))
-            StartScan(augmentScan, w, h, augmentTracker.Active ? 450 : 850,
-                (window, ocr) => ocr.ReadRegion(window, w/8, h*43/100, w*3/4, h*11/100, w <= 1750 ? 2 : 1),
-                words => ShowAugmentMarks(words, w));
+        if (!labelMode && augmentVision is { } vision)
+        {
+            int delay = augmentTracker.Active ? 450 : shopNamesOnScreen < 2 ? 800 : 1800;
+            string stage = AugmentStage;
+            StartScan(augmentScan, w, h, delay,
+                (window, ocr) => ReadAugmentHud(window,ocr,vision,w,h,stage),
+                read => ShowAugmentMarks(read,w));
+        }
     }
 
     internal async Task TestLevelReader()
@@ -198,6 +207,22 @@ sealed partial class OverlayManager
             new FormatConvertedBitmap(crop, PixelFormats.Bgra32, null, 0).CopyPixels(pixels,width*4,0);
             var words = await testReader.ReadRegionPixels(pixels,264,516,width,height,1);
             var hits = FindAugmentCards(words,1920);
+            var image = new byte[width*shot.PixelHeight*4];
+            new FormatConvertedBitmap(shot,PixelFormats.Bgra32,null,0).CopyPixels(image,width*4,0);
+            var vision = augmentVision!;
+            var icons = await Task.Run(()=>ReadIcons(vision,image,width,264,188,1920,1200,"2-1"));
+            var visualResult = string.Join(", ",icons.Select(m=>m.Name));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root,"icon-check.txt"),$"{vision.Count} templates, {visualResult}");
+            if (vision.Count!=data.GetProperty("augs").EnumerateObject().Count() ||
+                !ResolveCards(new([],icons),1920,out _).Select(m=>m.Name).SequenceEqual(hits.Select(m=>m.Name)))
+                throw new Exception($"Icon recovery: {vision.Count} templates, {visualResult}");
+            if (vision.Identify(image,width,1173,279,478,"")!=null)
+                throw new Exception("Assigned a tier to an ambiguous shared icon");
+            var single = ResolveCards(new([[new("Trượng Đại Thiên Sứ",new Rect(855,598,212,20))]],[icons[1]]),1920,out bool confirmed);
+            var one = new AugmentTracker();
+            one.Observe(single,1920,confirmed ? 478 : 0);
+            if (!one.Active || one.Names[1]!="DA_SeraphimsStaff" || one.Names.Count(s=>s!=null)!=1)
+                throw new Exception("Independent single card recovery");
             var result = string.Join(", ",hits.Select(m => $"{m.Name} {m.X} {m.Y}"));
             System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root,"cards.txt"),result);
             if (!hits.Select(m => m.Name).SequenceEqual(new[]{"DA_IonicSpark19_ForeverBurningBrighter","DA_SeraphimsStaff","DA_GoldDestiny"}))
@@ -242,6 +267,23 @@ sealed partial class OverlayManager
                 level = LevelReader.ReadLabel(await ReadStrip(box.X, box.Y, box.Width, box.Height, 3));
             var rounds = roundWords.SelectMany(line => line).Select(w => RoundCode(w.Text)).Where(n => n > 0);
             var shopRow = FindShopNames(row, ShopNames());
+            var image=new byte[width*height*4];
+            new FormatConvertedBitmap(screenshot,PixelFormats.Bgra32,null,0).CopyPixels(image,width*4,0);
+            if (ReadIcons(augmentVision!,image,width,0,0,width,height,"2-1").Length>0)
+                throw new Exception("Ordinary shop triggered augment icon match");
+            if (Scouting)
+            {
+                AcceptLevel(level); AcceptLevel(level);
+                ObserveOffers(shopRow.Select(m=>m.Name).ToArray());
+                if (suggestedBuys.Count==0 || !suggestedBuys.IsSubsetOf(shopRow.Select(m=>m.Name))) throw new Exception("Real shop fixture has no actionable advice");
+                var realShop = new ShopCapture(image,0,0,width,height);
+                double spacing = ShopCapture.Pitch(shopRow.Select(m=>m.Location).ToArray());
+                var boxes = shopRow.Where(m=>suggestedBuys.Contains(m.Name)).Select(m=>(m.Name,Box:realShop.Locate(m.Location,spacing))).ToArray();
+                System.IO.File.WriteAllLines(System.IO.Path.Combine(Program.Root,"suggested-buys.txt"),boxes.Select(b=>$"{b.Name} {b.Box}"));
+                if (boxes.Any(b=>b.Box.IsEmpty || b.Box.Width<width*.09 || b.Box.Height<height*.115))
+                    throw new Exception("Missing shop frames for suggested units");
+                Snapshot(selector,"scouting-shop.png");
+            }
             string result = $"Level {level}, round {string.Join(",", rounds)}, shop {shopRow.Length}";
             System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root, "fixture.txt"), result);
             if (!testReader.Unavailable && (level != 3 || !rounds.Contains(14) || shopRow.Length != 5))

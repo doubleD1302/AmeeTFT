@@ -1,8 +1,14 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.14.0 · Mùa 19 · Bản vá 19.2 · 16/12/2026**
+**Bản thử nghiệm 0.17.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
 
-**Đã ghim bài thì vào trận bảng sẽ tự mở**, mặc định thu gọn ở góc trên trái. Khi chưa ghim, bạn vẫn có nút **Tất cả đội hình** ở góc trên phải. Nút và các bảng chỉ hiện khi TFT đang ở trong trận và đang được chọn.
+**Khi chưa ghim bài**, bảng **Gợi ý đội hình** ở góc trên trái đưa ra hai hướng chơi. Bảng chỉ hiện trong trận khi bạn đang mở cửa sổ TFT. Bấm **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện.
+
+- Khi đọc được cửa hàng, AmeeTFT đối chiếu tướng đang bán với đội hình chính và sơ đồ ở cấp hiện tại. Dòng **Bắt** và khung trong cửa hàng đánh dấu các lựa chọn phù hợp. Ứng dụng không tự mua tướng hay suy đoán tướng bạn đang sở hữu.
+- Khi chọn nâng cấp, dòng **Ưu tiên** đề xuất một lõi theo hạng và độ phù hợp với các hướng chơi. Viền vàng ở đáy thẻ đánh dấu lựa chọn này. Nếu tên khó đọc, ứng dụng đối chiếu biểu tượng với ảnh có sẵn. Các biến thể trùng ảnh có thể cần thêm tên hoặc mốc vòng để phân biệt.
+- Bấm tên bài để xem trước hoặc **Ghim** để theo dõi. Khi đã ghim, bảng tướng tự mở ở đầu trận. Bỏ ghim để trở lại gợi ý.
+- Để thử hướng khác mà vẫn giữ bài đã ghim, nhấn **Alt + Q** để ẩn bảng tướng, rồi chọn **Gợi ý bài**. Bấm **Bài ghim** hoặc nhấn **Alt + Q** lần nữa để quay lại.
+- Thẻ lộ trình hiển thị mục tiêu, công thức ghép đồ và vị trí hai tướng. **A+** mở hướng dẫn đầy đủ, **A−** trở về bản gọn. Dùng hai mũi tên ở đầu thẻ để xem mốc khác rồi bấm số mốc màu vàng để quay lại mốc hiện tại.
 
 Bấm **Thư viện** trên bảng đã ghim để mở thư viện AmeeTFT. Chọn bài rồi bấm **Ghim bài** hoặc **Bỏ ghim**. Trên bảng trong trận, **Sơ đồ** mở vị trí tướng và tộc hệ, **Gọn** thu về hàng tướng. **Alt + Q** ẩn hoặc hiện bảng, hoặc mở trình chọn nhanh khi chưa ghim.
 

@@ -215,6 +215,7 @@ sealed partial class OverlayManager : IDisposable
     }
     void ApplyPin(J pin, int index)
     {
+        ClearSuggestions();
         pinned = pin;
         fallbackPage=page = Math.Clamp(index, 0, Boards.GetArrayLength() - 1);
         previewUntil=0;
@@ -236,7 +237,9 @@ sealed partial class OverlayManager : IDisposable
     void Prepare(J collection) => Prepare(collection, data);
     public void Prepare(J collection, J catalog)
     {
+        generation++;
         data = catalog;
+        augmentVision = new AugmentVision(catalog);
         icons.Clear();
         splashImages.Clear();
         shopNames = null;
@@ -245,6 +248,8 @@ sealed partial class OverlayManager : IDisposable
         library.Clear();
         foreach (var entry in collection.EnumerateArray())
             library[entry.GetProperty("comp").GetString()!] = entry;
+        BuildRoutes();
+        ClearSuggestions();
         var saved = store.Read("pinnedBoard");
         var state = store.Read("panelView");
         if (saved.TryGetProperty("boards", out var rows) && rows.GetArrayLength() > 0 &&
@@ -284,6 +289,10 @@ sealed partial class OverlayManager : IDisposable
     }
     public void Unpin()
     {
+        generation++;
+        previewUntil=0;
+        ClearSuggestions();
+        shopScan.Next = roundScan.Next = levelScan.Next = shopNamesOnScreen = 0;
         Hide();
         pendingOpen = false;
         pinned = default;
@@ -342,6 +351,13 @@ sealed partial class OverlayManager : IDisposable
     }
     void OpenPinned()
     {
+        if (exploring)
+        {
+            generation++;
+            ClearSuggestions();
+            shopMarks.Hide();
+            shopScan.Next=0;
+        }
         pendingOpen = false;
         visible = compact = locked = true;
         reminder = true;
@@ -363,6 +379,7 @@ sealed partial class OverlayManager : IDisposable
             ResetHud();
             ResetProgress();
             page=fallbackPage;
+            if (Scouting) DrawSelector();
         }
         if (active && !focused) { generation++; ResetAugmentHud(); }
         if (!active && focused) levelScan.Next = roundScan.Next = shopScan.Next = 0;
@@ -523,10 +540,11 @@ sealed partial class OverlayManager : IDisposable
         if (!visible && current != null) comp = current;
         labelMode = true; Array.Clear(options); DrawLabels(); Track(); timer.Start();
     }
-    void CloseLabels() { labelMode = false; picker?.Close(); Array.Clear(options); foreach (var w in labels) w.Hide(); }
+    void CloseLabels() { labelMode = false; picker?.Close(); Array.Clear(options); foreach (var w in labels) w.Hide(); RefreshSuggestions(); }
     void DrawLabels()
     {
         ResetAugmentHud();
+        RefreshSuggestions();
         for (int i = 0; i < 3; i++)
         {
             var w = labels[i];
@@ -652,6 +670,7 @@ sealed partial class OverlayManager : IDisposable
         Check(true);
         if (game.Match != 1) throw new Exception("Temporary log lock restarted match");
         Snapshot(selector, "launch.png");
+        TestSuggestions();
         ToggleSelector();
         Snapshot(selector, "selector.png");
         PreviewComp(original.GetProperty("comp").GetString()!);
@@ -672,7 +691,12 @@ sealed partial class OverlayManager : IDisposable
         Toggle();
         Check(true);
         if (visible) throw new Exception("Manual hide");
+        Explore();
+        ObserveOffers(["gnar","annie"]);
+        if (!Scouting || !Ready || visible || suggestedBuys.Count==0) throw new Exception("Scouting with a saved pin");
+        Snapshot(selector,"scouting-saved.png");
         Toggle();
+        if (Scouting || comp!=original.GetProperty("comp").GetString()) throw new Exception("Restore saved team");
         if (!visible || !compact || x != 10 || y != 10 || !reminder) throw new Exception("Initial overlay");
         Check(true, false);
         if (active || !visible) throw new Exception("Switch away");
@@ -874,6 +898,20 @@ sealed partial class OverlayManager : IDisposable
         ObserveRoundHud([[new("2-5", new Rect(683, 8, 36, 18)), new("3-1", new Rect(930, 8, 36, 18))]],1920,1080);
         if (roundReads != 0) throw new Exception("Ambiguous round");
 
+        var malz = library.FirstOrDefault(entry => entry.Value.GetProperty("name").GetString()=="Phi Thường Malzahar");
+        if (malz.Key!=null)
+        {
+            UpdatePresence(false,false,game.Match+1,false);
+            UpdatePresence(true,true,game.Match+2,false);
+            ChooseComp(malz.Key);
+            AcceptRound(26); AcceptRound(26);
+            AcceptLevel(6); AcceptLevel(6);
+            Snapshot(tips,"malzahar.png");
+            if (tips.Width>320 || ((FrameworkElement)tips.Content).ActualHeight>240)
+                throw new Exception("Compact advice footprint");
+            zoom=true; DrawTips();
+            Snapshot(tips,"malzahar-full.png");
+        }
         var aphelios = library.FirstOrDefault(entry => entry.Value.GetProperty("name").GetString() == "Heartsteel Aphelios");
         if (aphelios.Key != null)
         {

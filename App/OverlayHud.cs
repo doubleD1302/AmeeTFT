@@ -42,6 +42,7 @@ sealed partial class OverlayManager
         if (++roundReads < required) return;
         roundCandidate = roundReads = 0;
         detectedRound = value;
+        if (Scouting || !Ready) { RefreshSuggestions(); return; }
         SetCarousel(CarouselRound);
         SetStage();
         DrawTips();
@@ -87,6 +88,7 @@ sealed partial class OverlayManager
         roundHudRight = 0;
         roundScan.Next = shopScan.Next = shopMarkUntil = 0;
         shopNamesOnScreen = 0;
+        ClearSuggestions();
         ResetAugmentHud();
         shopMarks.Hide();
         markedSlots.Clear();
@@ -160,19 +162,28 @@ sealed partial class OverlayManager
     {
         shopNames ??= ShopNames();
         var units = data.GetProperty("units");
+        var rowHits = FindShopNames(lines, shopNames);
+        shopNamesOnScreen = rowHits.Length;
+        // A dimmed store can remain readable behind the choice cards.
+        if (augmentTracker.Active || labelMode) { shopMarks.Hide(); return; }
         var wanted = new HashSet<string>();
         void Add(J cells)
         {
             foreach (var c in cells.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.Object))
                 wanted.Add(ShopName(units.GetProperty(c.GetProperty("u").GetString()!).GetProperty("n").GetString()!));
         }
-        Add(Current.GetProperty("cells"));
-        Add(pinned.GetProperty("cells"));
-        if (pinned.GetProperty("steps").GetArrayLength() > 1 && library.TryGetValue(comp, out var guide))
-            Add(guide.GetProperty("cells"));
-        var rowHits = FindShopNames(lines, shopNames);
-        shopNamesOnScreen = rowHits.Length;
-        if (shopNamesOnScreen >= 3 && augmentTracker.Active) ResetAugmentHud();
+        if (Scouting)
+        {
+            ObserveOffers(rowHits.Select(r => r.Name).ToArray());
+            wanted.UnionWith(suggestedBuys);
+        }
+        else
+        {
+            Add(Current.GetProperty("cells"));
+            Add(pinned.GetProperty("cells"));
+            if (pinned.GetProperty("steps").GetArrayLength() > 1 && library.TryGetValue(comp, out var guide))
+                Add(guide.GetProperty("cells"));
+        }
         var now = Environment.TickCount64;
         var pitch = ShopCapture.Pitch(rowHits.Select(r => r.Location).ToArray());
         var origin = new Pt { X = capture.X, Y = capture.Y };
@@ -206,7 +217,7 @@ sealed partial class OverlayManager
             changed = true;
         }
         // A missed OCR sample is common while hovering or buying a neighbour.
-        changed |= markedSlots.RemoveAll(s => now - s.Seen > 1250) > 0;
+        changed |= markedSlots.RemoveAll(s => now - s.Seen > 1250 || !wanted.Contains(s.Name)) > 0;
         if (markedSlots.Count == 0) { shopMarks.Hide(); return; }
         shopMarkUntil = now + 2050;
         if (!changed) return;

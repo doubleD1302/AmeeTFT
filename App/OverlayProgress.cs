@@ -18,6 +18,7 @@ sealed partial class OverlayManager
 
     bool CompletedShopName(string name)
     {
+        if (Scouting || !Ready) return false;
         var units = data.GetProperty("units");
         var matching = Current.GetProperty("cells").EnumerateArray()
             .Concat(pinned.GetProperty("cells").EnumerateArray())

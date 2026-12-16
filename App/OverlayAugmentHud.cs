@@ -7,6 +7,8 @@ namespace TftDesk;
 sealed partial class OverlayManager
 {
     readonly Window augmentMarks = Float(1);
+    AugmentVision? augmentVision;
+    string AugmentStage => detectedRound>0 ? $"{detectedRound/10}-{detectedRound%10}" : "";
     Dictionary<string, List<string>>? augmentNames;
     readonly AugmentTracker augmentTracker = new();
     string augmentLayout = "";
@@ -29,10 +31,12 @@ sealed partial class OverlayManager
 
     void ResetAugmentHud()
     {
+        bool wasActive=augmentTracker.Active;
         augmentMarks.Hide();
         augmentTracker.Clear();
         augmentLayout = "";
         augmentScan.Next = 0;
+        if (wasActive) RefreshSuggestions();
     }
 
     const int AugmentIconSize = 22, AugmentGap = 3, AugmentPadding = 3;
@@ -40,6 +44,9 @@ sealed partial class OverlayManager
 
     string[] AugmentCarries(string augment)
     {
+        if (Scouting)
+            return RankRoutes(augment).Where(s=>s.Route.Affinity.ContainsKey(augment))
+                .OrderByDescending(s=>s.Score).Select(s=>s.Route.Carry).DistinctBy(UnitName).Take(2).ToArray();
         const string tiers = "SABCD–";
         var units = data.GetProperty("units");
         var rows = data.GetProperty("comps").EnumerateArray();
@@ -67,6 +74,7 @@ sealed partial class OverlayManager
             row.Children.Add(portrait);
         }
         var card = Tile(row, Surface, Divider, 6, AugmentPadding);
+        if (Scouting && preferredAugment==id) card.BorderBrush=ColorOf(Amber);
         card.Height = AugmentHeight;
         card.Width = AugmentHeight + (row.Children.Count - 1) * (AugmentIconSize + AugmentGap);
         card.IsHitTestVisible = false;
@@ -154,7 +162,7 @@ sealed partial class OverlayManager
         var augs = data.GetProperty("augs");
         var rarities = aligned.Select(m => augmentNames[m.Key]).Where(ids => ids.Count == 1)
             .Select(ids => augs.GetProperty(ids[0]).GetProperty("rarity").GetString()).Distinct().ToArray();
-        string stage = detectedRound > 0 ? $"{detectedRound/10}-{detectedRound%10}" : "";
+        string stage = AugmentStage;
         var hits = new List<AugmentHit>();
         foreach (var m in aligned.OrderBy(m => m.Slot))
         {
@@ -186,8 +194,15 @@ sealed partial class OverlayManager
             Pitch = 0;
         }
 
-        public void Observe(AugmentHit[] hits, int width)
+        public void Observe(AugmentHit[] hits, int width, double confirmedPitch = 0)
         {
+            // A single title is too weak unless its artwork independently confirms it.
+            if (!Active && hits.Length==1 && confirmedPitch>0)
+            {
+                Pitch = confirmedPitch;
+                Center = width*.5;
+                TitleY = hits[0].Y;
+            }
             if (hits.Length >= 2)
             {
                 double pitch = (hits[^1].X - hits[0].X) / (hits[^1].Slot - hits[0].Slot);
@@ -266,15 +281,64 @@ sealed partial class OverlayManager
         if (tracker.Active) throw new Exception("Stale labels after leaving augment selection");
     }
 
-    void ShowAugmentMarks(HudWord[][] words, int pixelWidth)
+    readonly record struct CardRead(HudWord[][] Words, AugmentHit[] Icons);
+
+    static AugmentHit[] ReadIcons(AugmentVision vision,byte[] pixels,int width,int x,int y,int w,int h,string stage)
+    {
+        var hits = new List<AugmentHit>();
+        double pitch = Math.Min(w*.25,h*.398);
+        for (int slot=0;slot<3;slot++)
+        {
+            double center = w*.5+(slot-1)*pitch;
+            var id = vision.Identify(pixels,width,center-x,h*.389-y,pitch,stage);
+            if (id!=null) hits.Add(new(slot,id,center,h*.506));
+        }
+        return hits.ToArray();
+    }
+
+    static async Task<CardRead> ReadAugmentHud(IntPtr window,LevelReader ocr,AugmentVision vision,int w,int h,string stage)
+    {
+        int x=w/8, y=h/4, width=w*3/4, top=h*43/100, height=h*54/100-y;
+        var pixels=LevelReader.CaptureVisible(window,x,y,width,height);
+        if (pixels==null) return new([],[]);
+        var icons=ReadIcons(vision,pixels,width,x,y,w,h,stage);
+        HudWord[][] words=[];
+        if (!ocr.Unavailable)
+        {
+            try
+            {
+                words = await ocr.ReadRegionPixels(pixels[((top-y)*width*4)..],x,top,width,
+                    height-(top-y),w<=1750 ? 2 : 1);
+            }
+            catch (System.Runtime.InteropServices.COMException) { /* Keep the independent icon results. */ }
+        }
+        return new(words,icons);
+    }
+
+    AugmentHit[] ResolveCards(CardRead read,int pixelWidth,out bool corroborated)
+    {
+        var titles=FindAugmentCards(read.Words,pixelWidth);
+        corroborated=titles.Any(t=>read.Icons.Any(icon=>icon.Slot==t.Slot && icon.Name==t.Name));
+        return titles.Concat(read.Icons).DistinctBy(h=>h.Slot).OrderBy(h=>h.Slot).ToArray();
+    }
+
+    void ShowAugmentMarks(CardRead read, int pixelWidth)
     {
         if (labelMode || menuOpen) return;
-        augmentTracker.Observe(FindAugmentCards(words, pixelWidth), pixelWidth);
+        var before = string.Join("|", augmentTracker.Names);
+        var hits=ResolveCards(read,pixelWidth,out bool confirmed);
+        double pitch=Math.Min(pixelWidth*.25,frame.Height/frame.Width*pixelWidth*.398);
+        augmentTracker.Observe(hits,pixelWidth,confirmed ? pitch : 0);
+        if (before != string.Join("|",augmentTracker.Names))
+        {
+            if (augmentTracker.Active) shopMarks.Hide();
+            RefreshSuggestions();
+        }
         if (!augmentTracker.Active) { augmentMarks.Hide(); return; }
         double scale = frame.Width / pixelWidth;
         augmentMarks.Left = frame.Left;
         augmentMarks.Top = frame.Top + BadgeTop(augmentTracker, scale);
-        string layout = $"{frame.Width:0}:{comp}:{string.Join("|", augmentTracker.Names)}";
+        string layout = $"{frame.Width:0}:{comp}:{preferredAugment}:{string.Join("|", augmentTracker.Names)}";
         if (augmentMarks.IsVisible && layout == augmentLayout) return;
         augmentLayout = layout;
         augmentMarks.Width = frame.Width;

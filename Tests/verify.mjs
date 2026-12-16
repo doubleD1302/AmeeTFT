@@ -141,6 +141,15 @@ for (const c of d.comps) {
     for (const trial of [true, false]) {
       const { title, rows } = boardAdvice(d, c, result, trial);
       assert(title && rows.length >= 2);
+      assert(rows[0][4].brief.length > 10);
+      for (const [, , key, owner, detail] of rows) {
+        if (detail.brief) assert(!/undefined|null|NaN/.test(detail.brief));
+        if (detail.guard != null) {
+          assert.equal(result.cells[detail.guard].u, key);
+          assert.equal(result.cells[detail.dealer].u, detail.lead);
+        }
+        if (detail.transfer) assert(owner && d.units[detail.transfer] && c.gear[detail.transfer].includes(key));
+      }
       for (const [, text, key, owner] of rows) {
         assert(!/undefined|null|NaN/.test(text));
         assert(result.cells.some(s => s && (owner ? s.u === owner && s.items.includes(key) : s.u === key)));

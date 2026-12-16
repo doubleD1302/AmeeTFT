@@ -8,7 +8,9 @@ Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc 
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
 
-## Overlay 0.16.1
+## Overlay 0.17.0
+
+Khi chưa ghim bài, [bảng gợi ý](HUONG_DAN.md) so sánh các hướng chơi theo cấp và tướng đang bán. Bảng đánh dấu tướng nên bắt và đề xuất một lõi khi có lựa chọn. Bộ nhận diện kết hợp tên và biểu tượng, dùng mốc vòng để phân biệt các biến thể trùng ảnh.
 
 Trong bảng **Cấp**, số màu vàng đánh dấu mốc hoàn thiện đội hình chính. Khi chọn nâng cấp, hạng và chân dung chủ lực nằm ở mép dưới từng thẻ. Ứng dụng giữ kết quả từng ô qua hai lần đọc hụt liên tiếp.
 

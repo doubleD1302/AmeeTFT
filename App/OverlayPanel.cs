@@ -299,8 +299,87 @@ sealed partial class OverlayManager
             tips.Top = Math.Min(frame.Bottom - tips.ActualHeight - 6, panel.Top + panel.ActualHeight + 7);
     }
 
+    static Border GuideButton(string label,string help,Action command,bool enabled=true)
+    {
+        var button=Control(Center(label,label.Length>1 ? 12 : 17,White),help,command);
+        button.Height=24;
+        button.Width=label.Length>1 ? 31 : 24;
+        button.Padding=new Thickness(0);
+        button.Background=System.Windows.Media.Brushes.Transparent;
+        button.BorderThickness=new Thickness(0);
+        button.IsEnabled=enabled;
+        if (!enabled) button.Opacity=.32;
+        button.MouseLeave+=(_,_)=>button.Background=System.Windows.Media.Brushes.Transparent;
+        return button;
+    }
+
+    FrameworkElement SmallHint(J hint, J details)
+    {
+        var units=data.GetProperty("units");
+        var items=data.GetProperty("items");
+        string key=hint[2].GetString()!;
+        var row=new DockPanel { LastChildFill=true };
+        if (details.TryGetProperty("guard",out var guard))
+        {
+            var pair=new System.Windows.Controls.Primitives.UniformGrid { Rows=1, Columns=2 };
+            void Position(string id,int index)
+            {
+                string side=(index%7) switch { <2=>"Trái", >4=>"Phải", _=>"Giữa" };
+                string rank=new[]{"hàng đầu","hàng hai","hàng ba","hàng cuối"}[index/7];
+                var line=new DockPanel();
+                line.Children.Add(PreviewIcon(id,units.GetProperty(id),26));
+                var labels=new StackPanel { Margin=new Thickness(6,0,0,0) };
+                labels.Children.Add(new TextBlock { Text=UnitName(id),FontSize=12.5,FontWeight=FontWeights.SemiBold,
+                    Foreground=ColorOf(White),TextTrimming=TextTrimming.CharacterEllipsis });
+                labels.Children.Add(new TextBlock { Text=$"{side} {rank}",FontSize=11.5,Foreground=ColorOf(Muted) });
+                line.Children.Add(labels);
+                pair.Children.Add(line);
+            }
+            Position(key,guard.GetInt32());
+            Position(details.GetProperty("lead").GetString()!,details.GetProperty("dealer").GetInt32());
+            row.Children.Add(pair);
+        }
+        else if (items.TryGetProperty(key,out var item))
+        {
+            row.Children.Add(PreviewIcon(key,item,28));
+            if (Recipe(item) is [var a,var b] && items.TryGetProperty(a,out var left) && items.TryGetProperty(b,out var right))
+            {
+                var parts=new StackPanel { Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center };
+                parts.Children.Add(PreviewIcon(a,left,21));
+                parts.Children.Add(Center("+",12,Muted));
+                parts.Children.Add(PreviewIcon(b,right,21));
+                DockPanel.SetDock(parts,Dock.Right);
+                row.Children.Add(parts);
+            }
+            var info=new StackPanel { Margin=new Thickness(6,0,5,0),VerticalAlignment=VerticalAlignment.Center };
+            var label=Txt(item.GetProperty("n").GetString()!,13,Amber,true);
+            label.Margin=new Thickness(0);
+            info.Children.Add(label);
+            var owner=UnitName(hint[3].GetString()!);
+            var recipient=details.GetProperty("transfer").GetString() is string to ? $"{owner}  →  {UnitName(to)}" : $"Ghép cho {owner}";
+            var note=Txt(recipient,12,Muted);
+            note.Margin=new Thickness(0);
+            info.Children.Add(note);
+            row.Children.Add(info);
+        }
+        else
+        {
+            row.Children.Add(PreviewIcon(key,units.GetProperty(key),28));
+            var text=BodyText(details.GetProperty("brief").GetString()!,13);
+            text.Margin=new Thickness(6,0,0,0);
+            text.LineHeight=18;
+            text.VerticalAlignment=VerticalAlignment.Center;
+            row.Children.Add(text);
+        }
+        var wrap=Section(row,6);
+        wrap.ToolTip=new TextBlock { Text=hint[1].GetString(), MaxWidth=300, TextWrapping=TextWrapping.Wrap };
+        return wrap;
+    }
+
     FrameworkElement HintRow(J hint)
     {
+        if (!zoom && hint.GetArrayLength()>4 && hint[4].ValueKind==JsonValueKind.Object)
+            return SmallHint(hint,hint[4]);
         var row = new DockPanel();
         if (hint.GetArrayLength() > 2 && hint[2].GetString() is string key)
         {
@@ -349,7 +428,7 @@ sealed partial class OverlayManager
             PositionTips();
             return;
         }
-        double width = reminder ? Math.Min(frame.Width - 16, zoom ? 448 : 388) : 30;
+        double width = reminder ? Math.Min(frame.Width - 16, zoom ? 406 : 314) : 30;
         bool following = step == followedStep;
         bool useBoard = following && (levels.Level > 0 || !automatic || previewUntil > 0);
         var layout = (pinned, Current, step, useBoard ? 1 : following ? 0 : -1, detectedRound, reminder, zoom, tockers, width, frame.Height);
@@ -374,16 +453,30 @@ sealed partial class OverlayManager
 
         var current = Steps[step];
         var stack = new StackPanel();
-        var header = new DockPanel { Margin = new Thickness(13, 9, 10, 3) };
-        var close = ButtonText("×", "Thu gợi ý · Alt + R", ToggleTips);
-        close.Width = 26;
+        var header = new DockPanel { Margin = new Thickness(11, 5, 6, 0) };
+        var close = GuideButton("×", "Thu gợi ý · Alt + R", ToggleTips);
         DockPanel.SetDock(close, Dock.Right);
         header.Children.Add(close);
-        var resize = ButtonText(zoom ? "A−" : "A+", "Đổi cỡ chữ", () => { zoom = !zoom; DrawTips(); });
-        resize.Width = 42;
-        resize.Margin = new Thickness(4, 0, 4, 0);
+        var resize = GuideButton(zoom ? "A−" : "A+", zoom ? "Xem tóm tắt" : "Xem hướng dẫn đầy đủ", () => { zoom = !zoom; DrawTips(); });
+        resize.Margin = new Thickness(5, 0, 0, 0);
         DockPanel.SetDock(resize, Dock.Right);
         header.Children.Add(resize);
+        if (Steps.GetArrayLength()>1)
+        {
+            var nav=new StackPanel { Orientation=Orientation.Horizontal };
+            nav.Children.Add(GuideButton("‹","Mốc trước",()=>SelectStep(Math.Max(0,step-1)),step>0));
+            var count=Center($"{step+1}/{Steps.GetArrayLength()}",12,following ? Muted : Amber);
+            if (!following && followedStep>=0)
+            {
+                var back=Control(count,"Về mốc hiện tại",()=>SelectStep(followedStep));
+                back.Padding=new Thickness(2,0,2,0);
+                nav.Children.Add(back);
+            }
+            else nav.Children.Add(count);
+            nav.Children.Add(GuideButton("›","Mốc tiếp theo · Alt + E",()=>SelectStep(Math.Min(Steps.GetArrayLength()-1,step+1)),step+1<Steps.GetArrayLength()));
+            DockPanel.SetDock(nav,Dock.Right);
+            header.Children.Add(nav);
+        }
         var checkpoint = current[0].GetString()!;
         var summary = current[1].GetString()!;
         int lv = current.GetArrayLength() > 2 ? current[2].GetInt32() : 0;
@@ -418,14 +511,14 @@ sealed partial class OverlayManager
             following && detectedRound > 0 ? $"Vòng {detectedRound / 10}-{detectedRound % 10}" :
             hasRoute ? (useBoard ? "Đội hình" : "Mốc " + checkpoint) : checkpoint;
         if (lv > 0) stage += $"  ·  Cấp {lv}";
-        var phase = Txt(stage, zoom ? 14 : 13, Gold, true);
+        var phase = Txt(stage, zoom ? 14 : 12, Gold, true);
         phase.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(phase);
         stack.Children.Add(header);
         if (title.Length > 0)
         {
-            var heading = Txt(title, zoom ? 20 : 17, White, true);
-            heading.Margin = new Thickness(15, 0, 12, 10);
+            var heading = Txt(title, zoom ? 18 : 16, White, true);
+            heading.Margin = new Thickness(13, 0, 10, 7);
             stack.Children.Add(heading);
         }
         var content = new StackPanel();
@@ -439,30 +532,10 @@ sealed partial class OverlayManager
         stack.Children.Add(new ScrollViewer { Content = content, MaxHeight = Math.Clamp(frame.Height - 242, 115, zoom ? 464 : 392),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
 
-        if (Steps.GetArrayLength() > 1)
-        {
-            var footer = new DockPanel();
-            var previous = ButtonText("‹", "Mốc trước", () => SelectStep(Math.Max(0, step - 1)));
-            var next = ButtonText("›", "Mốc sau · Alt + E", () => SelectStep(Math.Min(Steps.GetArrayLength() - 1, step + 1)));
-            previous.Width = next.Width = 26;
-            previous.IsEnabled = step > 0;
-            next.IsEnabled = step + 1 < Steps.GetArrayLength();
-            if (!previous.IsEnabled) previous.Opacity = .35;
-            if (!next.IsEnabled) next.Opacity = .35;
-            DockPanel.SetDock(next, Dock.Right);
-            footer.Children.Add(previous);
-            footer.Children.Add(next);
-            string count = $"{step + 1} / {Steps.GetArrayLength()}";
-            if (!following && followedStep >= 0)
-            {
-                var back = ButtonText($"Về mốc hiện tại   ·   {count}", "Theo dõi tiến trình trận", () => SelectStep(followedStep));
-                back.Margin = new Thickness(12, 0, 12, 0);
-                footer.Children.Add(back);
-            }
-            else footer.Children.Add(Center($"Mốc {count}", 12, Muted));
-            stack.Children.Add(Section(footer, 7));
-        }
-        tips.Content = Sheet(stack);
+        var guideCard = Sheet(stack);
+        guideCard.Background = ColorOf("#F0101923");
+        guideCard.BorderBrush = ColorOf("#495C70");
+        tips.Content = guideCard;
         PositionTips();
     }
 }
