@@ -8,6 +8,10 @@ Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc 
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
 
+## Overlay 0.16.0
+
+Rê chuột vào ô trang bị để xem công thức bằng hình ảnh. Nền bán trong suốt ôm sát hàng tướng. Trong trận thường, dùng **Alt + G** để [xem gợi ý đi chợ](HUONG_DAN.md#đi-chợ) theo đội hình đã ghim. Chọn mảnh đang có để so sánh hai hướng ghép. Bảng loại các ô trang bị và mục tiêu nâng sao đã xác nhận bằng **Alt + D**.
+
 ## Phòng tập 0.14.0
 
 **Huấn luyện** có năm chặng từ đọc khởi đầu đến xoay bài, kèm so lõi, bàn xếp tướng, công thức đồ và ngân sách. Dùng **Sau trận** để ghi lại nhiều mốc, rồi vào **Hồ sơ** để thử quyết định khác và ôn kỹ năng. Xem [cách luyện tập](HUONG_DAN.md#huấn-luyện).

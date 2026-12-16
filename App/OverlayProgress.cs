@@ -56,7 +56,7 @@ sealed partial class OverlayManager
     {
         CloseProgress();
         shopMarks.Hide();
-        nextShopRead = 0;
+        shopScan.Next = 0;
         DrawPanel();
     }
 

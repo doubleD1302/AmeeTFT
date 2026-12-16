@@ -1,4 +1,4 @@
-import { roadmap } from "../App/www/roadmap.js";
+import { boardAdvice, overlaySteps, roadmap } from "../App/www/roadmap.js";
 import { swapsFor } from "../App/www/flex.js";
 import { compCore, compRequirements, groupComps } from "../App/www/comps.js";
 import fs from "node:fs";
@@ -107,6 +107,14 @@ for (const c of d.comps) {
   }
   const plan = roadmap(d,c);
   assert.equal(plan[0].round,"2-1");
+  const hints = overlaySteps(d,c);
+  assert.equal(hints.length, plan.length);
+  for (const [index, [round, text, level, , , rows]] of hints.entries()) {
+    assert.equal(round, plan[index].round);
+    assert.equal(level, plan[index].lv);
+    assert(!/undefined|null|NaN|Dựng khung|đón sát thương/.test(text));
+    assert(rows.every(([,copy,key]) => copy.length > 20 && (d.units[key] || d.items[key])));
+  }
   scripts.add(plan.map(s=>s.summary).join(" "));
   for (const [i,s] of plan.entries()) {
     checkpoints++;
@@ -130,6 +138,15 @@ for (const c of d.comps) {
   for (const p of track) {
     const result = lineup(d, c, chosen(d, c, p.idx));
     assert.equal(result.lv, p.lv);
+    for (const trial of [true, false]) {
+      const { title, rows } = boardAdvice(d, c, result, trial);
+      assert(title && rows.length >= 2);
+      for (const [, text, key, owner] of rows) {
+        assert(!/undefined|null|NaN/.test(text));
+        assert(result.cells.some(s => s && (owner ? s.u === owner && s.items.includes(key) : s.u === key)));
+        assert(fs.existsSync("App/www/img/" + key + ".png"));
+      }
+    }
     assert.equal(teamLevel([...new Set(result.cells.filter(Boolean).map((s) => s.u))]), p.lv);
     const objects = suggestedObjects(d,result.cells,compCore(d,c).carry);
     const count = activeTraits(d,result.cells).find(t=>t.id===beach)?.n || 0;

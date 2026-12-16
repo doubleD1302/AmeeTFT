@@ -148,7 +148,7 @@ sealed class LevelReader
 
     // Read the composed display while TFT is foreground. Some graphics backends
     // leave the window DC blank even though its HUD is visible on the screen.
-    static byte[]? CaptureVisible(IntPtr window, int x, int y, int width, int height)
+    internal static byte[]? CaptureVisible(IntPtr window, int x, int y, int width, int height)
     {
         if (GetForegroundWindow() != window) return null;
         var origin = new ScreenPoint { X = x, Y = y };
@@ -156,7 +156,57 @@ sealed class LevelReader
             ?? Capture(window, x, y, width, height);
     }
 
-    public async Task<int> Read(IntPtr window,int width,int height,double ax,double ay)
+    internal readonly record struct LevelSample(int Value, Int32Rect Region);
+    internal static Int32Rect LabelRegion(HudWord[][] lines, int width, int height)
+    {
+        foreach (var line in lines)
+        {
+            for (int i = 0; i < line.Length; i++)
+            {
+                var box = line[i].Bounds;
+                string text = line[i].Text;
+                for (int j = i; j < Math.Min(i + 4, line.Length); j++)
+                {
+                    if (j > i)
+                    {
+                        if (line[j].Bounds.Left - box.Right > box.Height * 1.6) break;
+                        box.Union(line[j].Bounds);
+                        text += " " + line[j].Text;
+                    }
+                    if (Parse([text], false) == 0) continue;
+                    int left = Math.Max(0, (int)(box.Left - box.Height));
+                    int top = Math.Max(0, (int)(box.Top - box.Height * .8));
+                    return new Int32Rect(left, top, Math.Min(width-left, (int)(box.Width + box.Height * 2.6)),
+                        Math.Min(height-top, (int)(box.Height * 2.6)));
+                }
+            }
+        }
+        return default;
+    }
+
+    // The XP counter and icons can cause OCR to drop the level on the same
+    // line. Use the purchase button to locate a tighter crop, never as a level.
+    internal static Int32Rect AboveXp(HudWord[][] lines, int width, int height)
+    {
+        foreach (var line in lines)
+        for (int i = 1; i < line.Length; i++)
+        {
+            if (!line[i].Text.Equals("XP", StringComparison.OrdinalIgnoreCase) ||
+                line[i-1].Text.ToLowerInvariant() is not ("mua" or "buy")) continue;
+            var box = line[i-1].Bounds;
+            double h = box.Height;
+            int x = (int)Math.Round(box.Left - 1.85*h), y = (int)Math.Round(box.Top - 5.3*h);
+            int w = (int)Math.Round(h * 6.45), span = (int)Math.Round(h * 2.45);
+            if (x >= 0 && y > height * .6 && x+w <= width && y+span <= height && h > 5)
+                return new Int32Rect(x, y, w, span);
+        }
+        return default;
+    }
+
+    internal static int ReadLabel(HudWord[][] lines) =>
+        Parse(lines.Select(line => string.Join(" ", line.Select(word => word.Text))), false);
+
+    public async Task<LevelSample> Read(IntPtr window,int width,int height,double ax,double ay,Int32Rect region)
     {
         if (ax>0 && ay>0)
         {
@@ -167,14 +217,26 @@ sealed class LevelReader
             if (pixels != null)
             {
                 var digit = await ReadPixels(pixels, w, h, true, Math.Clamp(115 / h, 2, 6));
-                if (digit > 0) return digit;
+                if (digit > 0) return new(digit, default);
             }
         }
-        // The level text moves vertically with HUD scale. Keep the search on the
-        // lower-left HUD and accept only an explicit level label.
-        int hudWidth = Math.Min(width * 36 / 100, 1500), hudTop = height * 65 / 100;
-        var hud = CaptureVisible(window, 0, hudTop, hudWidth, height - hudTop);
-        return hud == null ? 0 : await ReadPixels(hud, hudWidth, height - hudTop, false, Math.Clamp(2440 / height, 1, 3));
+        // Once located, only read the explicit label. Reacquire on a HUD move,
+        // scale change or occlusion rather than guessing a level from the round.
+        int scale = Math.Clamp(2500 / height, 1, 3);
+        async Task<int> Focus(Int32Rect box) => ReadLabel(await ReadRegion(window, box.X, box.Y, box.Width, box.Height, 3));
+        if (region.Width > 0 && region.X + region.Width <= width && region.Y + region.Height <= height)
+        {
+            int value = await Focus(region);
+            if (value > 0) return new(value, region);
+        }
+        int wide = Math.Min(width * 36 / 100, 1600), top = height * 65 / 100;
+        var lines = await ReadRegion(window, 0, top, wide, height-top, scale);
+        int level = ReadLabel(lines);
+        if (level > 0) return new(level, LabelRegion(lines, width, height));
+        var anchor = AboveXp(lines, width, height);
+        if (anchor.IsEmpty || anchor == region) return default;
+        int focused = await Focus(anchor);
+        return focused > 0 ? new(focused, anchor) : default;
     }
 
     internal record HudWord(string Text, Rect Bounds);
@@ -216,12 +278,16 @@ sealed class LevelFilter
 {
     public int Level { get; private set; }
     int candidate, streak;
+    public bool Pending => streak > 0;
     public void Reset() { Level=candidate=streak=0; }
     public bool Observe(int n)
     {
-        if (n is <1 or >11 || n<=Level) { candidate=streak=0; return false; }
+        if (n is <1 or >11 || n == Level) { candidate=streak=0; return false; }
         if (candidate!=n) { candidate=n; streak=0; }
-        if (++streak < (Level>0 && n>Level+1 ? 3 : 2)) return false;
+        // A false positive must not lock the overlay above the true level for
+        // the rest of the match. Require sustained evidence to correct it.
+        int required = n < Level ? 5 : Level > 0 && n > Level+1 ? 3 : 2;
+        if (++streak < required) return false;
         Level=n;
         candidate=streak=0;
         return true;

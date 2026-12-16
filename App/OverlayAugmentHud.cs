@@ -10,7 +10,7 @@ sealed partial class OverlayManager
 {
     readonly Window augmentMarks = Float(1);
     Dictionary<string, string>? augmentNames;
-    long nextAugmentRead, augmentUntil;
+    long augmentUntil;
     string augmentLayout = "";
 
     static string AugmentKey(string text) => string.Concat(Norm(text).Where(c => char.IsAsciiLetterOrDigit(c) || c == '+'));
@@ -30,66 +30,56 @@ sealed partial class OverlayManager
     {
         augmentMarks.Hide();
         augmentLayout = "";
-        nextAugmentRead = augmentUntil = 0;
+        augmentScan.Next = augmentUntil = 0;
     }
 
-    (string Label, J[] Comps) AugmentComps(string augment)
+    const int AugmentIconSize = 22, AugmentGap = 3, AugmentPadding = 3;
+    const int AugmentHeight = AugmentIconSize + 2 * (AugmentPadding + 1);
+
+    string[] AugmentCarries(string augment)
     {
         const string tiers = "SABCD–";
+        var units = data.GetProperty("units");
         var rows = data.GetProperty("comps").EnumerateArray();
-        var matches = rows.Where(c => c.GetProperty("links").TryGetProperty(augment, out _))
+        return rows.Where(c => c.GetProperty("links").TryGetProperty(augment, out _))
             .OrderByDescending(c => c.GetProperty("id").GetString() == comp)
             .ThenBy(c => tiers.IndexOf(c.GetProperty("tier").GetString()!, StringComparison.Ordinal))
-            .ThenByDescending(c => c.GetProperty("count").GetInt32()).Take(2).ToArray();
-        if (matches.Length > 0) return ("Bài phù hợp", matches);
-        if (augment.StartsWith("DA_BranchingOut", StringComparison.Ordinal)) return ("Chọn bài theo Ấn nhận được", []);
-        if (augment.StartsWith("DA_SilverDestiny", StringComparison.Ordinal)) return ("Chọn bài theo lõi Bạc nhận được", []);
-        if (augment == "DA_ItemGrabBag")
-        {
-            var flexible = data.GetProperty("comps").EnumerateArray()
-                .Where(c => c.GetProperty("tier").GetString() is "S" or "A")
-                .OrderByDescending(c => c.GetProperty("flex").EnumerateObject().Sum(u =>
-                    u.Value.GetProperty("normal").GetArrayLength()))
-                .ThenByDescending(c => c.GetProperty("count").GetInt32()).Take(2).ToArray();
-            return ("Bài linh hoạt đồ", flexible);
-        }
-        return ("Chưa có bài tương ứng", []);
+            .ThenByDescending(c => c.GetProperty("count").GetInt32())
+            .Select(c => library.TryGetValue(c.GetProperty("id").GetString()!, out var pin) &&
+                pin.TryGetProperty("carry", out var carry) ? carry.GetString()! : c.GetProperty("ids")[0].GetString()!)
+            .DistinctBy(id => units.GetProperty(id).GetProperty("n").GetString())
+            .Take(2).ToArray();
     }
 
-    FrameworkElement AugmentCard(string id, double width)
+    Border AugmentCard(string id)
     {
         var aug = data.GetProperty("augs").GetProperty(id);
-        var result = AugmentComps(id);
-        var content = new StackPanel();
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 3) };
-        var badge = Tag(aug.GetProperty("tier").GetString()!, 21);
-        badge.Margin = new Thickness(0, 0, 6, 0);
-        header.Children.Add(badge);
-        header.Children.Add(Txt(aug.GetProperty("n").GetString()!, 13, "#F0FAF7", true));
-        content.Children.Add(header);
-        content.Children.Add(Txt(result.Label, 10, "#9CB4AD", true));
-        var units = data.GetProperty("units");
-        foreach (var c in result.Comps)
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(Tag(aug.GetProperty("tier").GetString()!, AugmentIconSize));
+        foreach (var carry in AugmentCarries(id))
         {
-            var idCarry = c.GetProperty("ids")[0].GetString()!;
-            var line = new DockPanel();
-            line.Children.Add(PreviewIcon(idCarry, units.GetProperty(idCarry), 17));
-            line.Children.Add(Txt(c.GetProperty("n").GetString()!, 11, "#DDEDE7", true));
-            content.Children.Add(line);
+            var portrait = Icon(carry, AugmentIconSize);
+            if (portrait.Source == null) continue;
+            portrait.Clip = new System.Windows.Media.RectangleGeometry(new Rect(0, 0, AugmentIconSize, AugmentIconSize), 4, 4);
+            portrait.Margin = new Thickness(AugmentGap, 0, 0, 0);
+            row.Children.Add(portrait);
         }
-        var card = Tile(content, "#F2162327", "#88AA9C", 8, 7);
-        card.Width = width;
+        var card = Tile(row, Surface, Divider, 6, AugmentPadding);
+        card.Height = AugmentHeight;
+        card.Width = AugmentHeight + (row.Children.Count - 1) * (AugmentIconSize + AugmentGap);
+        card.IsHitTestVisible = false;
         return card;
     }
 
-    (int Slot, string Name)[] FindAugmentCards(HudWord[][] words, int pixelWidth)
+    (int Slot, string Name, double Center)[] FindAugmentCards(HudWord[][] words, int pixelWidth)
     {
         augmentNames ??= AugmentNames();
         return FindHudNames(words, augmentNames, AugmentKey, 8)
             .Select(v => (v.Name, X: (v.Location.Left + v.Location.Width / 2) / pixelWidth))
             .Where(v => v.X is > .15 and < .88)
             .GroupBy(v => Math.Clamp((int)Math.Round((v.X - .25) / .25), 0, 2))
-            .Select(group => (Slot: group.Key, group.First().Name)).OrderBy(v => v.Slot).ToArray();
+            .Select(group => (Slot: group.Key, group.First().Name, Center: group.First().X))
+            .OrderBy(v => v.Slot).ToArray();
     }
 
     void ShowAugmentMarks(HudWord[][] words, int pixelWidth)
@@ -102,17 +92,16 @@ sealed partial class OverlayManager
             return;
         }
         augmentUntil = Environment.TickCount64 + 1600;
-        string layout = $"{frame.Width:0}:{comp}:{string.Join("|", matches)}";
+        string layout = $"{frame.Width:0}:{comp}:{string.Join("|", matches.Select(m => (m.Name, Math.Round(m.Center * frame.Width / 6))))}";
         augmentMarks.Left = frame.Left;
         augmentMarks.Top = frame.Top + frame.Height * .601;
         if (augmentMarks.IsVisible && layout == augmentLayout) return;
         augmentLayout = layout;
-        double width = Math.Clamp(frame.Width * .17, 126, 226);
-        var canvas = new Canvas { Height = 115, IsHitTestVisible = false };
-        foreach (var (slot, id) in matches)
+        var canvas = new Canvas { Height = AugmentHeight, IsHitTestVisible = false };
+        foreach (var (_, id, center) in matches)
         {
-            var card = AugmentCard(id, width);
-            Canvas.SetLeft(card, frame.Width * (.25 + .25 * slot) - width / 2);
+            var card = AugmentCard(id);
+            Canvas.SetLeft(card, Math.Round(frame.Width * center - card.Width / 2));
             canvas.Children.Add(card);
         }
         augmentMarks.Width = frame.Width;

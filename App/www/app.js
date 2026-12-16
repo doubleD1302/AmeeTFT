@@ -1,4 +1,4 @@
-import { overlaySteps, roadmap } from "./roadmap.js";
+import { boardAdvice, overlaySteps, roadmap } from "./roadmap.js";
 import { esc as h, styleName, tierOrder, validate, makeTeam, activeTraits, teamLevel, suggestedAugments, beachInstruments, instrumentSettings } from "./core.js";
 import { coachPage, coachEvent, coachInput, coachTab } from "./coach.js";
 import { beginGuide } from "./studio.js";
@@ -53,7 +53,7 @@ const selectLabels = {
   variant: "Sơ đồ theo cấp", style: "Lối chơi", sort: "Sắp xếp", stage: "Vòng nâng cấp",
   rarity: "Độ hiếm", itemGroup: "Loại trang bị", itemTier: "Hạng trang bị",
   costFilter: "Giá tướng", tier: "Hạng nâng cấp", stars: "Số sao", coachComp: "Đội hình tập luyện",
-  opacity: "Độ trong suốt của bảng",
+  opacity: "Độ trong suốt bổ sung của nền",
   searchScope: "Phạm vi tìm kiếm",
 };
 const sel = (id, opts, val, attrs = "") =>
@@ -137,7 +137,12 @@ const ratingInfo = (x) => x.tier === "–" ? "Chưa đủ dữ liệu so sánh" 
   `Hạng ${x.tier} · ${x.group} · TB ${x.avg.toFixed(2)} · ${count(x.samples)} mẫu`;
 const portrait = (u, dim = 42) =>
   `<span class="portrait" style="--dim:${dim}px;--cost:${cost[U[u].cost]}" title="${h(U[u].n)} · ${U[u].cost} vàng">${pic(u)}</span>`;
-const item = i => `<span class="item" title="${h(I[i].n + " · " + I[i].desc)}">${pic(i)}</span>`;
+const item = i => {
+  const gear = I[i];
+  const recipe = gear.recipe.map(k => I[k]?.n).filter(Boolean).join(" + ");
+  const title = [gear.n, recipe, gear.desc].filter(Boolean).join("\n");
+  return `<span class="item" title="${h(title)}">${pic(i)}</span>`;
+};
 const augimg = i => `<span class="augimg">${A[i].icon ? pic(i) : ico("aug")}</span>`;
 function tierSections(ids, data, gridClass, draw) {
   return tierColors.map(t => {
@@ -733,7 +738,9 @@ function detail() {
       "</div>" +
       (trialPreview
         ? "<small>Thử Thách Của Gà Máy · Hướng dẫn PvE theo giai đoạn.</small>" +
-          overlaySteps(db, c, trialSteps).map(([t, s]) => '<div class="steps"><h4>' + h(t) + "</h4><p>" + h(s) + "</p></div>").join("") +
+          overlaySteps(db, c, trialSteps).map(([t, , lv, title, , hints]) =>
+            `<article class="steps"><small>${h(t)} · Cấp ${lv}</small><h4>${h(title)}</h4>${hints.map(([label, text, key]) =>
+              `<div class="trial-hint">${U[key] ? portrait(key, 34) : item(key)}<p><b>${h(label)}</b> ${h(text)}</p></div>`).join("")}</article>`).join("") +
           "<small>Hạng và chỉ số trên trang thuộc chế độ đối kháng.</small>"
         : timeline(c)),
   ][tab];
@@ -1105,7 +1112,7 @@ document.addEventListener("change", e => {
 function settings() {
   let m = db.meta;
   return (
-    '<div class="half"><div class="card col"><h2>Overlay</h2><p>Đội hình đã ghim tự hiện ở góc trên trái khi vào trận. Bấm Tất cả đội hình ở góc trên phải để xem, đổi bài hoặc bỏ ghim. Nên chơi ở chế độ cửa sổ không viền.</p><p>Windows OCR đọc vùng cấp ở góc dưới trái khi bảng ghim đang hiện. Nếu chưa khớp, trỏ vào số cấp của bạn trong game và nhấn Alt + L. Đặt lại vị trí để bỏ điểm đã căn.</p><p>Thử Thách Của Gà Máy được nhận diện tự động. Chọn Lộ trình → Gà Máy để xem trước gợi ý PvE.</p>' +
+    '<div class="half"><div class="card col"><h2>Overlay</h2><p>Đội hình đã ghim tự hiện ở góc trên trái khi vào trận. Bấm Thư viện trên bảng đã ghim để xem, đổi bài hoặc bỏ ghim. Nên chơi ở chế độ cửa sổ không viền.</p><p>Windows OCR đọc vùng cấp ở góc dưới trái khi bảng ghim đang hiện. Nếu chưa khớp, trỏ vào số cấp của bạn trong game và nhấn Alt + L. Đặt lại vị trí để bỏ điểm đã căn.</p><p>Thử Thách Của Gà Máy được nhận diện tự động. Chọn Lộ trình → Gà Máy để xem trước gợi ý PvE.</p>' +
     [
       ["Q", "Ẩn / hiện bảng ghim"],
       ["M", "Thu gọn / mở rộng"],
@@ -1115,6 +1122,7 @@ function settings() {
       ["W", "Khóa chuột / kéo bảng"],
       ["E", "Chuyển mốc lộ trình"],
       ["R", "Thu / mở gợi ý bằng bóng đèn"],
+      ["G", "Xem gợi ý đi chợ trong trận thường"],
       ["A", "Hiện / đóng ba nhãn lõi"],
       ["D", "Xác nhận tiến độ tướng hoặc đồ đang trỏ"],
       ["C", "Căn vị trí khi đang mở nhãn"],
@@ -1122,7 +1130,7 @@ function settings() {
     ]
       .map(([k, t]) => '<div class="row between"><span>' + t + "</span>" + tags("Alt + " + k) + "</div>")
       .join("") +
-    '<hr><div class="flex between">Độ trong suốt của bảng ' +
+    '<hr><div class="flex between">Độ trong suốt bổ sung của nền ' +
     sel(
       "opacity",
       [
@@ -1182,10 +1190,14 @@ function pinPayload(c, idx, custom = false) {
   const carry = base ? compCore(db, base).carry : undefined;
   for (const b of bundle.boards) {
     b.objects = suggestedObjects(db, b.cells, carry);
+    if (base && b.source !== "Bản nháp") {
+      b.advice = boardAdvice(db, base, b);
+      b.trialAdvice = boardAdvice(db, base, b, true);
+    }
     if (base && !custom) b.swaps = swapsFor(db,base,b.cells.filter(Boolean).map(s=>s.u));
   }
   return {
-    name: custom ? draft.name : c.n, cells, comp: base?.id || "",
+    name: custom ? draft.name : c.n, cells, comp: base?.id || "", carry, damage: base ? compCore(db, base).damage : undefined,
     targets: custom ? cells.filter(s=>s?.stars >= 3).map(s=>s.u) : base.stars,
     ...bundle,
     patch: db.meta.patch, notes: custom ? draft.notes : "",
@@ -1394,7 +1406,7 @@ document.addEventListener("click", async (e) => {
   if (a === "unpin") return send("unpin");
   if (a === "pin") return pin();
   if (a === "toggle")
-    return show("<h2>Overlay trong trận</h2><p>Bài đã ghim tự mở thu gọn khi vào trận. Dùng <b>Tất cả đội hình</b> ở góc trên phải để tham khảo, ghim hoặc đổi bài. Alt + Q ẩn hoặc mở lại bảng.</p><p>Alt + M mở bàn cờ. Đội hình tự đổi theo cấp đọc được. Alt + ← / → xem cấp khác trong 12 giây. Alt + T bật hoặc tắt tự động. Nếu cấp hiển thị sai, trỏ vào số cấp của bạn trong game rồi nhấn Alt + L. Ba sao vàng đánh dấu tướng cần nâng lên 3 sao.</p><p>Gợi ý tự mở khi vào trận và khi nhận ra mốc mới. Dùng mũi tên hoặc Alt + E để xem mốc khác, Alt + R để thu gọn.</p><p>Rê lên tướng hoặc trang bị để xem chi tiết. Sơ đồ mở rộng có hàng tạo tác theo tướng. AmeeTFT đánh dấu tướng thuộc bài khi đọc được tên trong cửa hàng.</p>");
+    return show("<h2>Overlay trong trận</h2><p>Bài đã ghim tự mở thu gọn khi vào trận. Dùng <b>Thư viện</b> ở góc trên phải để tham khảo, ghim hoặc đổi bài. Alt + Q ẩn hoặc mở lại bảng.</p><p>Alt + M mở bàn cờ. Đội hình tự đổi theo cấp đọc được. Alt + ← / → xem cấp khác trong 12 giây. Alt + T bật hoặc tắt tự động. Nếu cấp hiển thị sai, trỏ vào số cấp của bạn trong game rồi nhấn Alt + L. Ba sao vàng đánh dấu tướng cần nâng lên 3 sao.</p><p>Gợi ý tự mở khi vào trận và khi nhận ra mốc mới. Dùng mũi tên hoặc Alt + E để xem mốc khác, Alt + R để thu gọn.</p><p>Alt + G mở gợi ý đi chợ theo bài đã ghim. Chọn mảnh đang có để tìm món ghép được. Rê lên trang bị để xem công thức. Sơ đồ mở rộng có hàng tạo tác theo tướng. AmeeTFT đánh dấu tướng thuộc bài khi đọc được tên trong cửa hàng.</p>");
   if (a === "labels")
     return show("<h2>Nhãn nâng cấp</h2><p>Trong trận TFT, nhấn <b>Alt + A</b> để bật ba nhãn. Dùng Alt + 1 / 2 / 3 để tra lõi từng ô và Alt + C để căn nhãn.</p>");
   if (["reset", "hide", "source"].includes(a)) {

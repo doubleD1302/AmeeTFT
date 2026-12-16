@@ -11,22 +11,30 @@ sealed partial class OverlayManager
 {
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Pt point);
     [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr window,ref Pt point);
-    readonly LevelReader reader=new();
+    sealed class Scan
+    {
+        public readonly LevelReader Reader = new();
+        public bool Busy;
+        public long Next;
+    }
+    readonly Scan levelScan = new(), roundScan = new(), shopScan = new(), augmentScan = new();
+    Int32Rect labelRegion;
     readonly LevelFilter levels=new();
-    bool automatic=true, busy, missing;
+    bool automatic=true, missing;
     int generation, misses, fallbackPage;
-    long nextRead, previewUntil;
+    long previewUntil;
     double levelX, levelY;
 
     bool Multiple => Ready && Boards.GetArrayLength()>1;
     string LevelState => !Multiple ? "" : !automatic ? "Thủ công" : previewUntil>0 ? "Xem thử" :
-        reader.Unavailable ? "Thiếu OCR" : missing ? "Alt + L" : levels.Level==0 ? "Đang đọc" :
+        levelScan.Reader.Unavailable ? "Thiếu OCR" : missing ? "Căn cấp · Alt + L" : levels.Level==0 ? "Đang đọc cấp" :
         Current.GetProperty("lv").GetInt32()==levels.Level ? "Tự động" : $"Bạn cấp {levels.Level}";
     void ResetTracking()
     {
         generation++;
         levels.Reset();
-        previewUntil=nextRead=misses=0;
+        previewUntil=levelScan.Next=misses=0;
+        labelRegion = default;
         missing=false;
     }
     void SetCalibration(double x,double y)
@@ -56,14 +64,16 @@ sealed partial class OverlayManager
     void FollowLevel()
     {
         if (!Multiple || !automatic || levels.Level==0 || previewUntil>0) return;
+        int prior = page;
         page=Enumerable.Range(0,Boards.GetArrayLength())
             .OrderBy(i=>Math.Abs(Boards[i].GetProperty("lv").GetInt32()-levels.Level)).First();
+        if (page != prior && step != followedStep) followedStep = -1;
         SetStage();
     }
     void AcceptLevel(int n)
     {
         var old=LevelState;
-        if (n!=0 && n>=levels.Level) misses=0;
+        if (n!=0) misses=0;
         else misses++;
         missing=misses>=10;
         bool changed=levels.Observe(n);
@@ -76,65 +86,82 @@ sealed partial class OverlayManager
     }
     bool CanRead => active && gameActive &&
         !menuOpen && !editing && gameWindow!=IntPtr.Zero && GetForegroundWindow()==gameWindow;
-    async void PollLevel(int w,int h)
+    // Each HUD region has its own OCR engine and at most one outstanding
+    // capture. A delayed shop or augment read cannot stall level confirmation.
+    async void StartScan<T>(Scan scan, int w, int h, int delay, Func<IntPtr, LevelReader, Task<T>> read, Action<T> commit)
     {
-        if (!CanRead) return;
-        var now=Environment.TickCount64;
+        long now = Environment.TickCount64;
+        if (scan.Busy || now < scan.Next || scan.Reader.Unavailable) return;
+        int version = generation;
+        var window = gameWindow;
+        scan.Busy = true;
+        scan.Next = now + delay;
+        try
+        {
+            T value = await Task.Run(() => read(window, scan.Reader));
+            if (version == generation && CanRead && gameWindow == window && GetClientRect(window, out var rect)
+                && w == rect.R && h == rect.B) commit(value);
+        }
+        catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            scan.Next = Environment.TickCount64 + 750;
+        }
+        finally { scan.Busy = false; }
+    }
+
+    void PollLevel(int w,int h)
+    {
+        if (!CanRead || w<500 || h<300 || w>12000 || h>5000) return;
+        var now = Environment.TickCount64;
         if (previewUntil>0 && now>=previewUntil)
         {
             previewUntil=0;
             FollowLevel();
             DrawPanel();
         }
+        if (visible && carouselOpen && CarouselRound && now - lastCarouselSeen > 45000) ToggleCarousel();
         if (shopMarks.IsVisible && now >= shopMarkUntil) shopMarks.Hide();
         if (augmentMarks.IsVisible && (now >= augmentUntil || labelMode)) augmentMarks.Hide();
-        bool readLevel = visible && Multiple && automatic && now >= nextRead;
-        bool readRound = visible && Ready && now >= nextRoundRead;
-        bool readShop = visible && Ready && now >= nextShopRead;
-        bool readAugments = !labelMode && now >= nextAugmentRead && (shopNamesOnScreen == 0 || augmentMarks.IsVisible);
-        if (busy || (!readLevel && !readRound && !readShop && !readAugments) || reader.Unavailable ||
-            w<500 || h<300 || w>12000 || h>5000) return;
-        int version=generation;
-        var window = gameWindow;
-        busy=true;
-        bool CurrentCapture() => version == generation && CanRead && gameWindow == window &&
-            GetClientRect(window, out var rect) && w == rect.R && h == rect.B;
-        try
+        if (visible && Multiple && automatic)
         {
-            if (readLevel)
-            {
-                nextRead = now + 720;
-                int n = await reader.Read(window,w,h,levelX,levelY);
-                if (!CurrentCapture()) return;
-                AcceptLevel(n);
-            }
-            if (readRound)
-            {
-                nextRoundRead = now + 950;
-                var words = await reader.ReadRegion(window, w * 7 / 100, 0, w * 85 / 100, h * 8 / 100, w <= 1800 ? 2 : 1);
-                if (!CurrentCapture()) return;
-                ObserveRoundHud(words, w, h);
-            }
-            if (readShop)
-            {
-                nextShopRead = now + 550;
-                var words = await reader.ReadRegion(window, w * 18 / 100, h * 83 / 100, w * 72 / 100, h * 17 / 100, w <= 1750 ? 2 : 1);
-                if (CurrentCapture()) ShowShopMarks(words, w, h);
-            }
-            if (readAugments && CurrentCapture() && shopNamesOnScreen == 0)
-            {
-                nextAugmentRead = now + (augmentMarks.IsVisible ? 650 : 1100);
-                var words = await reader.ReadRegion(window, w * 12 / 100, h * 37 / 100, w * 76 / 100, h * 17 / 100, w <= 1750 ? 2 : 1);
-                if (CurrentCapture()) ShowAugmentMarks(words, w);
-            }
+            var region = labelRegion;
+            double ax = levelX, ay = levelY;
+            StartScan(levelScan, w, h, missing ? 650 : 340,
+                (window, ocr) => ocr.Read(window, w, h, ax, ay, region), sample =>
+                {
+                    if (!visible || !Multiple || !automatic) return;
+                    labelRegion = sample.Region;
+                    AcceptLevel(sample.Value);
+                    if (levels.Pending) levelScan.Next = 0;
+                });
         }
-        catch (Exception e) when (e is COMException or ArgumentException or InvalidOperationException or NotSupportedException)
+        if (visible && Ready)
         {
-            nextRead=nextRoundRead=nextShopRead=nextAugmentRead=now+1500;
-            shopMarks.Hide();
-            augmentMarks.Hide();
+            StartScan(roundScan, w, h, 510,
+                (window, ocr) => ocr.ReadRegion(window, w/4, 0, w*37/100, h*8/100, w <= 1800 ? 2 : 1),
+                words =>
+                {
+                    if (!visible) return;
+                    ObserveRoundHud(words, w, h);
+                    if (roundReads > 0) roundScan.Next = 0;
+                });
+            StartScan<(ShopCapture? Image, LevelReader.HudWord[][] Words)>(shopScan, w, h, 340, async (window, ocr) =>
+            {
+                int x = w * 12 / 100, y = h * 77 / 100, width = w * 82 / 100, height = h - y;
+                var pixels = LevelReader.CaptureVisible(window, x, y, width, height);
+                if (pixels == null) return (null, Array.Empty<LevelReader.HudWord[]>());
+                int strip = h / 10;
+                var words = await ocr.ReadRegionPixels(pixels[^(strip*width*4)..], x, h-strip, width, strip, w <= 1750 ? 2 : 1);
+                return (new ShopCapture(pixels, x, y, width, height), words);
+            }, result =>
+            {
+                if (visible && result.Image != null) ShowShopMarks(result.Words, result.Image);
+            });
         }
-        finally { busy=false; }
+        if (!labelMode && (shopNamesOnScreen == 0 || augmentMarks.IsVisible))
+            StartScan(augmentScan, w, h, augmentMarks.IsVisible ? 600 : 1100,
+                (window, ocr) => ocr.ReadRegion(window, w*12/100, h*37/100, w*76/100, h*17/100, w <= 1750 ? 2 : 1),
+                words => { if (!labelMode && shopNamesOnScreen == 0) ShowAugmentMarks(words, w); });
     }
 
     internal async Task TestLevelReader()
@@ -151,7 +178,98 @@ sealed partial class OverlayManager
         ], ShopNames());
         if (shop.Length != 2 || shop[0].Name != "renataglasc" || shop[1].Name != "qiyana")
             throw new Exception("Shop names and bounding boxes");
+        var filter = new LevelFilter();
+        foreach (int value in new[] { 5, 0, 6, 6, 8, 7, 0, 9, 9 })
+            filter.Observe(value);
+        if (filter.Level != 6 || !filter.Pending) throw new Exception("Unstable level");
+        filter.Observe(9);
+        for (int i = 0; i < 4; i++) filter.Observe(7);
+        if (filter.Level != 9 || !filter.Observe(7) || filter.Level != 7) throw new Exception("Level correction");
+        var xp = LevelReader.AboveXp([[new("Mua", new Rect(220,1050,39,14)), new("XP",new Rect(265,1050,26,14))]],1920,1200);
+        if (xp.IsEmpty || !new Rect(xp.X, xp.Y, xp.Width, xp.Height).Contains(245,996)) throw new Exception("Level region above XP button");
         var testReader=new LevelReader();
+        if (Environment.GetEnvironmentVariable("AMEE_HUD_FIXTURE") is { Length: > 0 } hudFile)
+        {
+            var screenshot = new BitmapImage(new Uri(hudFile));
+            int width = screenshot.PixelWidth, height = screenshot.PixelHeight;
+            async Task<LevelReader.HudWord[][]> ReadStrip(int x, int y, int w, int h, int scale)
+            {
+                var crop = new CroppedBitmap(screenshot, new Int32Rect(x, y, w, h));
+                var buffer = new byte[w * h * 4];
+                new FormatConvertedBitmap(crop, PixelFormats.Bgra32, null, 0).CopyPixels(buffer, w*4, 0);
+                return await testReader.ReadRegionPixels(buffer, x, y, w, h, scale);
+            }
+            var levelWords = await ReadStrip(0,height*65/100,width*36/100,height-height*65/100,2);
+            var roundWords = await ReadStrip(width/4,0,width*37/100,height*8/100,width <= 1800 ? 2 : 1);
+            var row = await ReadStrip(width*12/100,height-height/10,width*82/100,height/10,width <= 1750 ? 2 : 1);
+            var box = LevelReader.AboveXp(levelWords, width, height);
+            var level = LevelReader.ReadLabel(levelWords);
+            if (level == 0 && !box.IsEmpty)
+                level = LevelReader.ReadLabel(await ReadStrip(box.X, box.Y, box.Width, box.Height, 3));
+            var rounds = roundWords.SelectMany(line => line).Select(w => RoundCode(w.Text)).Where(n => n > 0);
+            var shopRow = FindShopNames(row, ShopNames());
+            string result = $"Level {level}, round {string.Join(",", rounds)}, shop {shopRow.Length}";
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root, "fixture.txt"), result);
+            if (!testReader.Unavailable && (level != 3 || !rounds.Contains(14) || shopRow.Length != 5))
+                throw new Exception("HUD fixture mismatch: " + result);
+        }
+        // Match the measured 216 x 167 shop cards, with names of very different widths.
+        foreach (double scale in new[] { .75, 1, 1.25, 1.5 })
+        {
+            var scene = new DrawingVisual();
+            using (var dc = scene.RenderOpen())
+            {
+                dc.PushTransform(new ScaleTransform(scale, scale));
+                dc.DrawRectangle(ColorOf("#101618"), null, new Rect(0,0,480,181));
+                foreach (var (name, left) in new[] { ("Katarina", 20), ("Kayn", 244) })
+                {
+                    dc.DrawRectangle(Brushes.Black,null,new Rect(left,12,217,167));
+                    dc.DrawRectangle(ColorOf("#324049"),null,new Rect(left+2,14,213,163));
+                    dc.DrawRectangle(ColorOf("#192733"),null,new Rect(left+4,16,209,159));
+                    dc.DrawImage(new BitmapImage(new Uri(System.IO.Path.Combine(Program.Www,"img",$"DA_{name}19_wide.png"))),
+                        new Rect(left+6,19,205,118));
+                    var label = new FormattedText(name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                        new Typeface(new FontFamily("Georgia"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
+                        17, Brushes.White, 1);
+                    dc.DrawText(label, new Point(left+9,149));
+                    dc.DrawText(new FormattedText("1", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                        new Typeface("Segoe UI"), 16, ColorOf(Amber), 1), new Point(left+197,148));
+                }
+            }
+            int w = (int)(480*scale), h = (int)(181*scale);
+            var sample = new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+            sample.Render(scene);
+            var pixels = new byte[w*h*4];
+            new FormatConvertedBitmap(sample, PixelFormats.Bgra32, null, 0).CopyPixels(pixels,w*4,0);
+            var shot = new ShopCapture(pixels, 0, 0, w, h);
+            int strip = (int)(45*scale);
+            var labels = FindShopNames(await testReader.ReadRegionPixels(pixels[^(strip*w*4)..],0,h-strip,w,strip,2), ShopNames());
+            var pitch = ShopCapture.Pitch(labels.Select(r => r.Location).ToArray());
+            var report = string.Join("\n", labels.Select(r => $"{r.Name} {r.Location} => {shot.Locate(r.Location,pitch)} / {shot.Locate(r.Location,0)}"));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root, $"shop-{scale}.txt"), report);
+            if (!testReader.Unavailable && scale == 1 && !labels.Any(r => r.Name == "kayn")) throw new Exception("Kayn not found in shop");
+            foreach (var (name, label) in labels.Concat(new[] { ("kayn", new Rect(254*scale,153*scale,44*scale,13*scale)) }))
+            {
+                if (name != "kayn" && name != "katarina") continue;
+                foreach (double spacing in new[] { pitch, 0 })
+                {
+                    var rect = shot.Locate(label, spacing);
+                    if (rect.IsEmpty || Math.Abs(rect.Left / scale - (name == "kayn" ? 244 : 20)) > 4 ||
+                        Math.Abs(rect.Top / scale - 12) > 4 || Math.Abs(rect.Width / scale - 217) > 6 || Math.Abs(rect.Bottom / scale - 179) > 4)
+                        throw new Exception($"Shop frame mismatch {scale} {name} {rect}");
+                    if (scale == 1 && name == "kayn")
+                    {
+                        var frame = ShopFrame(rect.Width, rect.Height);
+                        frame.Measure(rect.Size);
+                        frame.Arrange(new Rect(rect.Size));
+                        var overlay = new DrawingVisual();
+                        using (var dc = overlay.RenderOpen()) dc.DrawRectangle(new VisualBrush(frame), null, rect);
+                        sample.Render(overlay);
+                        WriteSnapshot("shop.png", sample);
+                    }
+                }
+            }
+        }
         if (Environment.GetEnvironmentVariable("AMEE_AUGMENT_FIXTURE") is { Length: > 0 } path)
         {
             var screenshot = new BitmapImage(new Uri(path));
@@ -196,7 +314,24 @@ sealed partial class OverlayManager
             sample.Render(visual);
             byte[] pixels=new byte[w*h*4];
             sample.CopyPixels(pixels,w*4,0);
-            int found=await testReader.ReadPixels(pixels,w,h,digit,digit?4:2);
+            int found=await Task.Run(() => testReader.ReadPixels(pixels,w,h,digit,digit?4:2));
+            if (!digit && !testReader.Unavailable)
+            {
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                var lines = await Task.Run(() => testReader.ReadRegionPixels(pixels,0,0,w,h,2));
+                long search = timer.ElapsedMilliseconds;
+                var spot = LevelReader.LabelRegion(lines,w,h);
+                if (spot.IsEmpty) throw new Exception($"Missed label {text}");
+                var cropped = new CroppedBitmap(sample,spot);
+                var patch = new byte[spot.Width*spot.Height*4];
+                cropped.CopyPixels(patch,spot.Width*4,0);
+                timer.Restart();
+                for (int i = 0; i < 5; i++)
+                    if (await Task.Run(() => testReader.ReadPixels(patch,spot.Width,spot.Height,false,2)) != expected)
+                        throw new Exception($"Lost level after narrowing ROI {text}");
+                System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root, $"timing-{expected}.txt"),
+                    $"{w}x{h} search {search}ms, {spot.Width}x{spot.Height} cached label mean {timer.ElapsedMilliseconds/5.0:F1}ms");
+            }
             if (!testReader.Unavailable && found!=expected) throw new Exception($"OCR level expected {expected}, read {found}");
         }
     }

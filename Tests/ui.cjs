@@ -111,6 +111,7 @@ const { chromium } = require("playwright-core"),
       ["img/DA_HandOfJustice.png"]);
     assert.equal(await gearGroup.locator(".gear-option").count(), 3);
     assert.equal(await boardGear.locator("img").getAttribute("src"), "img/DA_Deathblade.png");
+    assert.match(await boardGear.locator(".item").getAttribute("title"), /Kiếm B\.F\. \+ Kiếm B\.F\./);
     const boardSwap = p.locator('.layoutBoard .board-flex [data-a="tryFlex:0"]');
     const swapGroup = boardSwap.locator("xpath=ancestor::div[contains(@class,'board-flex-swap')][1]");
     assert.equal(await swapGroup.locator(".unit-source img").count(), 1);

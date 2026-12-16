@@ -13,7 +13,7 @@ sealed partial class OverlayManager
 {
     const string Gold = "#81EDC8", Ink = "#122019", Secondary = "#BACBCB";
     const int RosterWidth = 45, BoardCellWidth = 58;
-    const double ActionsWidth = 263;
+    const double ActionsWidth = 207;
     static readonly string[] Rims = ["#8093AC", "#B3B4BE", "#20C978", "#159DFF", "#B369FD", "#FAC514", "#FF8764"];
     static Border Tile(UIElement child, string fill, string edge, double radius = 8, double pad = 0) => new()
     {
@@ -79,7 +79,7 @@ sealed partial class OverlayManager
         var unit = data.GetProperty("units").GetProperty(uid);
         string rim = Rims[Math.Clamp(unit.GetProperty("cost").GetInt32(), 0, Rims.Length - 1)];
         bool triple = cell.GetProperty("stars").GetInt32() >= 3 || targets.Contains(uid);
-        int size = board ? 39 : 34;
+        int size = board ? 39 : 32;
         int itemSize = board ? 14 : 12;
         var area = new Grid { Width = board ? BoardCellWidth : RosterWidth, Height = size + 17, Tag = new HoverTarget(cell) };
         // Clip the photo independently so each cost border has a crisp, consistent width.
@@ -128,13 +128,13 @@ sealed partial class OverlayManager
         var cells = Current.GetProperty("cells");
         var units = cells.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.Object)
             .OrderByDescending(c => c.GetProperty("items").GetArrayLength()).ToArray();
-        var desiredWidth = compact ? Math.Max(444, units.Length * RosterWidth + 14) : 470;
+        var desiredWidth = compact ? Math.Max(366, units.Length * RosterWidth + 12) : 460;
         panel.Width = Math.Min(desiredWidth, Math.Max(360, frame.Width - 18));
-        int capacity = Math.Max(1, (int)(panel.Width - 18) / RosterWidth);
+        int capacity = Math.Max(1, (int)(panel.Width - 12) / RosterWidth);
         int rows = Math.Max(1, (units.Length + capacity - 1) / capacity);
         int columns = Math.Max(1, (units.Length + rows - 1) / rows);
         var col = new StackPanel { UseLayoutRounding = true };
-        var row = new DockPanel { MinHeight = 34, Margin = new Thickness(2, 0, ActionsWidth, 4) };
+        var row = new DockPanel { MinHeight = 34, Margin = new Thickness(7, 3, ActionsWidth + 10, 3) };
         if (Current.GetProperty("source").GetString()!="Bản nháp" && library.ContainsKey(comp))
         {
             var tier=data.GetProperty("comps").EnumerateArray().First(c=>c.GetProperty("id").GetString()==comp).GetProperty("tier").GetString()!;
@@ -143,16 +143,31 @@ sealed partial class OverlayManager
             row.Children.Add(rank);
         }
         var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        title.Children.Add(Txt(pinned.GetProperty("name").GetString()!, 14, "#F0F9F6", true));
-        if (Multiple) title.Children.Add(ShortText(LevelState, 11, Secondary));
-        row.Children.Add(title);
-        col.Children.Add(row);
-        var targets = Targets();
-        foreach (var group in compact ? units.Chunk(columns) : [])
+        var teamName = ShortText(pinned.GetProperty("name").GetString()!, 13, White, true);
+        teamName.Margin = new Thickness(0);
+        title.Children.Add(teamName);
+        if (Multiple && LevelState != "Tự động")
         {
-            var rowCards = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            foreach (var unit in group) rowCards.Children.Add(Portrait(unit, targets));
-            col.Children.Add(rowCards);
+            var status = ShortText(LevelState, 10, Muted);
+            status.Margin = new Thickness(0);
+            title.Children.Add(status);
+        }
+        row.Children.Add(title);
+        col.Children.Add(Glass(row));
+        var targets = Targets();
+        if (compact)
+        {
+            var roster = new StackPanel { Margin = new Thickness(5, 0, 5, 4) };
+            foreach (var group in units.Chunk(columns))
+            {
+                var rowCards = new StackPanel { Orientation = Orientation.Horizontal };
+                foreach (var unit in group) rowCards.Children.Add(Portrait(unit, targets));
+                roster.Children.Add(rowCards);
+            }
+            var strip = Glass(roster, true);
+            strip.HorizontalAlignment = HorizontalAlignment.Left;
+            strip.Margin = new Thickness(0, 3, 0, 0);
+            col.Children.Add(strip);
         }
         if (!locked)
         {
@@ -246,24 +261,27 @@ sealed partial class OverlayManager
             position.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = board });
             var artifacts = ArtifactStrip(units);
             if (artifacts != null) position.Children.Add(artifacts);
-            var mat = Tile(position, "#72132027", "#546A70", 8, 4);
+            var mat = Glass(position, true);
+            mat.Padding = new Thickness(4);
             mat.Margin = new Thickness(0, 6, 0, 0);
             col.Children.Add(mat);
         }
         inspected = null;
-        panel.Content = Tile(col, "#E1181A29", "#636281", 9, 7);
+        panel.Content = col;
         if (visible && !menuOpen) DrawSelector();
         DrawTips();
     }
 
     void SelectStep(int index)
     {
+        if (carouselOpen) SetCarousel(false);
         step = index;
         reminder = true;
         DrawTips();
     }
     void ToggleTips()
     {
+        if (carouselOpen) { ToggleCarousel(); return; }
         reminder = !reminder;
         DrawTips();
         if (reminder && pinned.GetProperty("notes").GetString() is string text && text.Length > 0)
@@ -272,23 +290,72 @@ sealed partial class OverlayManager
     void PositionTips()
     {
         double rightOfRound = frame.Left + frame.Width * (roundHudRight > 0 ? roundHudRight : .855) + 6;
-        var anchor = reminder ? rightOfRound + 30 - tips.Width : rightOfRound;
+        bool expanded = reminder || carouselOpen;
+        var anchor = expanded ? rightOfRound + 30 - tips.Width : rightOfRound;
         tips.Left = Math.Clamp(anchor, frame.Left + 6, Math.Max(frame.Left + 6, frame.Right - tips.Width - 8));
-        tips.Top = frame.Top + (reminder ? 52 : 8);
-        if (reminder && tips.Left < panel.Left + panel.Width && tips.Left + tips.Width > panel.Left &&
+        tips.Top = frame.Top + (expanded ? 52 : 8);
+        if (expanded && tips.Left < panel.Left + panel.Width && tips.Left + tips.Width > panel.Left &&
             tips.Top < panel.Top + panel.ActualHeight && tips.Top + tips.ActualHeight > panel.Top)
             tips.Top = Math.Min(frame.Bottom - tips.ActualHeight - 6, panel.Top + panel.ActualHeight + 7);
     }
 
-    (J Pin, int Step, bool Open, bool Large, bool Trial, double Width) tipLayout;
-    void DrawTips()
+    FrameworkElement HintRow(J hint)
     {
-        double width = reminder ? Math.Min(frame.Width - 16, zoom ? 414 : 344) : 30;
-        var layout = (pinned, step, reminder, zoom, tockers, width);
-        if (tipLayout.Equals(layout)) { PositionTips(); return; }
-        tipLayout = layout;
+        var row = new DockPanel();
+        if (hint.GetArrayLength() > 2 && hint[2].GetString() is string key)
+        {
+            var pictures = new Grid { Width = zoom ? 54 : 46, Height = zoom ? 56 : 48,
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 10, 0) };
+            var isUnit = data.GetProperty("units").TryGetProperty(key, out var entry);
+            if (isUnit || data.GetProperty("items").TryGetProperty(key, out entry))
+            {
+                var face = PreviewIcon(key, entry, zoom ? 44 : 38);
+                face.HorizontalAlignment = HorizontalAlignment.Left;
+                face.VerticalAlignment = VerticalAlignment.Top;
+                pictures.Children.Add(face);
+            }
+            if (hint.GetArrayLength() > 3 && hint[3].GetString() is string owner &&
+                data.GetProperty("units").TryGetProperty(owner, out var unit))
+            {
+                var badge = Tile(PreviewIcon(owner, unit, zoom ? 22 : 19), Surface, Divider, 5);
+                badge.HorizontalAlignment = HorizontalAlignment.Right;
+                badge.VerticalAlignment = VerticalAlignment.Bottom;
+                pictures.Children.Add(badge);
+            }
+            row.Children.Add(pictures);
+        }
+        var copy = new StackPanel();
+        copy.Children.Add(Txt(hint[0].GetString()!, zoom ? 14 : 12, Gold, true));
+        copy.Children.Add(BodyText(hint[1].GetString()!, zoom ? 16 : 14));
+        row.Children.Add(copy);
+        return Section(row, 7);
+    }
+
+    (J Pin, J Board, int Step, int Live, int Round, bool Open, bool Large, bool Trial, double Width, double Height) tipLayout;
+    void EnableTipControls()
+    {
         var hwnd = new WindowInteropHelper(tips).EnsureHandle();
         SetWindowLong(hwnd, -20, (GetWindowLong(hwnd, -20) | 0x08000000) & ~0x20);
+    }
+
+    void DrawTips()
+    {
+        if (carouselOpen)
+        {
+            tipLayout = default;
+            EnableTipControls();
+            tips.Width = Math.Min(frame.Width - 16, 334);
+            tips.Content = CarouselCard();
+            PositionTips();
+            return;
+        }
+        double width = reminder ? Math.Min(frame.Width - 16, zoom ? 448 : 388) : 30;
+        bool following = step == followedStep;
+        bool useBoard = following && (levels.Level > 0 || !automatic || previewUntil > 0);
+        var layout = (pinned, Current, step, useBoard ? 1 : following ? 0 : -1, detectedRound, reminder, zoom, tockers, width, frame.Height);
+        if (tipLayout.Equals(layout)) { PositionTips(); return; }
+        tipLayout = layout;
+        EnableTipControls();
         var bulb = new Shape
         {
             Data = Geometry.Parse("M9,18 C9,14 5,14 5,9 A7,7 0 1 1 19,9 C19,14 15,14 15,18 Z M9,21 L15,21 M11,24 L13,24 M12,17 L12,12 M10,10 L12,12 14,10"),
@@ -307,7 +374,7 @@ sealed partial class OverlayManager
 
         var current = Steps[step];
         var stack = new StackPanel();
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
+        var header = new DockPanel { Margin = new Thickness(13, 9, 10, 3) };
         var close = ButtonText("×", "Thu gợi ý · Alt + R", ToggleTips);
         close.Width = 26;
         DockPanel.SetDock(close, Dock.Right);
@@ -317,34 +384,64 @@ sealed partial class OverlayManager
         resize.Margin = new Thickness(4, 0, 4, 0);
         DockPanel.SetDock(resize, Dock.Right);
         header.Children.Add(resize);
-        var phase = Txt(current[0].GetString()!, 12, Gold, true);
+        var checkpoint = current[0].GetString()!;
+        var summary = current[1].GetString()!;
+        int lv = current.GetArrayLength() > 2 ? current[2].GetInt32() : 0;
+        string title = current.GetArrayLength() > 3 ? current[3].GetString()! : "";
+        J hints = current.GetArrayLength() > 5 ? current[5] : default;
+        if (useBoard && library.TryGetValue(comp, out var guide))
+        {
+            int boardLevel = Current.GetProperty("lv").GetInt32();
+            // Keep checkpoint-specific instructions only when the displayed
+            // roster matches the checkpoint. A saved variant can differ.
+            var original = guide.GetProperty("boards").EnumerateArray()
+                .FirstOrDefault(b => b.GetProperty("lv").GetInt32() == boardLevel);
+            bool standard = original.ValueKind == JsonValueKind.Object &&
+                J.DeepEquals(original.GetProperty("cells"), Current.GetProperty("cells"));
+            var source = standard ? original : Current;
+            if ((boardLevel != lv || !standard) && source.TryGetProperty(tockers ? "trialAdvice" : "advice", out var advice))
+            {
+                title = advice.GetProperty("title").GetString()!;
+                hints = advice.GetProperty("rows");
+            }
+            else if (!standard && !source.TryGetProperty("advice", out _))
+            {
+                // Older saved variants and player-authored boards have no generated advice.
+                title = pinned.GetProperty("name").GetString()!;
+                hints = default;
+                summary = pinned.GetProperty("notes").GetString() is { Length: > 0 } note ? note :
+                    "Dùng sơ đồ đã ghim để đối chiếu vị trí và trang bị. Nhấn Alt + M để mở bàn cờ.";
+            }
+            lv = boardLevel;
+        }
+        string stage = tockers ? "Gà Máy  ·  " + checkpoint :
+            following && detectedRound > 0 ? $"Vòng {detectedRound / 10}-{detectedRound % 10}" :
+            hasRoute ? (useBoard ? "Đội hình" : "Mốc " + checkpoint) : checkpoint;
+        if (lv > 0) stage += $"  ·  Cấp {lv}";
+        var phase = Txt(stage, zoom ? 14 : 13, Gold, true);
         phase.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(phase);
         stack.Children.Add(header);
-
-        var content = new StackPanel { Margin = new Thickness(2, 1, 2, 4) };
-        if (current.GetArrayLength() > 3)
-            content.Children.Add(Txt(current[3].GetString()!, zoom ? 17 : 14, "#F1FAF7", true));
-        if (current.GetArrayLength() > 5)
+        if (title.Length > 0)
         {
-            foreach (var hint in current[5].EnumerateArray())
-            {
-                var row = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
-                var label = Txt(hint[0].GetString()!, 11, Gold, true);
-                label.Width = 40;
-                row.Children.Add(label);
-                row.Children.Add(Txt(hint[1].GetString()!, zoom ? 15 : 12));
-                content.Children.Add(row);
-            }
+            var heading = Txt(title, zoom ? 20 : 17, White, true);
+            heading.Margin = new Thickness(15, 0, 12, 10);
+            stack.Children.Add(heading);
         }
-        else content.Children.Add(Txt(current[1].GetString()!, zoom ? 16 : 13));
-        if (pinned.GetProperty("notes").GetString() is { Length: > 0 } notes && notes != current[1].GetString())
-            content.Children.Add(Txt(notes, 11, Secondary));
-        stack.Children.Add(new ScrollViewer { Content = content, MaxHeight = 174, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var content = new StackPanel();
+        if (hints.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var hint in hints.EnumerateArray()) content.Children.Add(HintRow(hint));
+        }
+        else content.Children.Add(Section(BodyText(summary, zoom ? 16 : 14)));
+        if (pinned.GetProperty("notes").GetString() is { Length: > 0 } notes && notes != summary)
+            content.Children.Add(Section(BodyText(notes)));
+        stack.Children.Add(new ScrollViewer { Content = content, MaxHeight = Math.Clamp(frame.Height - 242, 115, zoom ? 464 : 392),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
 
         if (Steps.GetArrayLength() > 1)
         {
-            var footer = new DockPanel { Margin = new Thickness(2, 6, 2, 0) };
+            var footer = new DockPanel();
             var previous = ButtonText("‹", "Mốc trước", () => SelectStep(Math.Max(0, step - 1)));
             var next = ButtonText("›", "Mốc sau · Alt + E", () => SelectStep(Math.Min(Steps.GetArrayLength() - 1, step + 1)));
             previous.Width = next.Width = 26;
@@ -355,18 +452,17 @@ sealed partial class OverlayManager
             DockPanel.SetDock(next, Dock.Right);
             footer.Children.Add(previous);
             footer.Children.Add(next);
-            footer.Children.Add(Center($"{step + 1} / {Steps.GetArrayLength()}", 11, Secondary));
-            stack.Children.Add(footer);
+            string count = $"{step + 1} / {Steps.GetArrayLength()}";
+            if (!following && followedStep >= 0)
+            {
+                var back = ButtonText($"Về mốc hiện tại   ·   {count}", "Theo dõi tiến trình trận", () => SelectStep(followedStep));
+                back.Margin = new Thickness(12, 0, 12, 0);
+                footer.Children.Add(back);
+            }
+            else footer.Children.Add(Center($"Mốc {count}", 12, Muted));
+            stack.Children.Add(Section(footer, 7));
         }
-        var card = Tile(stack, "#EF1C1D34", "#6E678E", 9, 8);
-        tips.Content = card;
-        FadeIn(card);
+        tips.Content = Sheet(stack);
         PositionTips();
-    }
-
-    static void FadeIn(UIElement face)
-    {
-        face.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.76, 1,
-            new Duration(TimeSpan.FromMilliseconds(115))));
     }
 }

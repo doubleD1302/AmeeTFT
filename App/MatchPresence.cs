@@ -10,7 +10,7 @@ sealed class MatchPresence(string? path = null)
 {
     readonly string file = path ?? Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "TFT", "Saved", "Logs", "TFT.log");
-    long offset;
+    long offset, lastRead;
     DateTime opened;
     bool pendingTockers;
     public bool Tockers { get; private set; }
@@ -39,6 +39,7 @@ sealed class MatchPresence(string? path = null)
             if (stamp != opened || length < offset) Reset();
             opened = stamp;
             Available = true;
+            lastRead = Environment.TickCount64;
             if (length == offset) return;
             // Keep incomplete lines on disk until the game appends their newline.
             stream.Position = offset;
@@ -72,6 +73,9 @@ sealed class MatchPresence(string? path = null)
                 offset = start;
             }
         }
+        // A short sharing violation during a log flush is not a match boundary.
+        catch (IOException e) when ((e.HResult & 0xffff) is 32 or 33 && Available &&
+            opened >= started.AddSeconds(-2) && Environment.TickCount64 - lastRead < 900) { }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Reset(); }
     }
     void Observe(ReadOnlySpan<byte> line)

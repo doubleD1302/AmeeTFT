@@ -57,6 +57,7 @@ sealed partial class OverlayManager : IDisposable
         SetWindowLong(hwnd, -20, on ? old | flags : old & ~flags);
     }
     static string Norm(string s) => string.Concat(s.ToLowerInvariant().Replace('đ', 'd').Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
+    static readonly Dictionary<string, BitmapImage> icons = new();
     static Image Icon(string id, double size)
     {
         var im = new Image { Width = size, Height = size, Stretch = Stretch.UniformToFill };
@@ -64,7 +65,13 @@ sealed partial class OverlayManager : IDisposable
         if (id.Length < 90 && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '_' || c == '+'))
         {
             string path = Path.Combine(Program.Www, "img", id + ".png");
-            if (File.Exists(path)) im.Source = new BitmapImage(new Uri(path));
+            if (!icons.TryGetValue(path, out var bitmap) && File.Exists(path))
+            {
+                bitmap = new BitmapImage(new Uri(path));
+                bitmap.Freeze();
+                icons[path] = bitmap;
+            }
+            im.Source = bitmap;
         }
         return im;
     }
@@ -75,12 +82,12 @@ sealed partial class OverlayManager : IDisposable
     public bool InMatch { get; private set; }
     readonly Window panel = Float(390);
     readonly Window tips = Float(40);
-    readonly Window[] labels = [Float(226), Float(226), Float(226)];
+    readonly Window[] labels = [Float(60), Float(60), Float(60)];
     readonly string?[] options = new string?[3];
-    readonly string[] shortcuts = ["Q", "W", "E", "R", "A", "1", "2", "3", "M", "←", "→", "C", "T", "L", "D"];
+    readonly string[] shortcuts = ["Q", "W", "E", "R", "A", "1", "2", "3", "M", "←", "→", "C", "T", "L", "D", "G"];
     readonly HashSet<int> registered = [];
     int keyMode;
-    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     readonly DispatcherTimer hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(70) };
     J pinned;
     int step, page;
@@ -127,6 +134,7 @@ sealed partial class OverlayManager : IDisposable
         List<string> failures = [];
         for (int i = 0; i < shortcuts.Length; i++)
         {
+            if (i == 15 && tockers) continue;
             if (i is >= 5 and <= 7 or 11 ? !labelMode : i is not (0 or 4) && !visible) continue;
             uint key = i switch { 9 => 0x25, 10 => 0x27, _ => shortcuts[i][0] };
             if (RegisterHotKey(main, 210 + i, 0x4001, key)) registered.Add(i);
@@ -170,6 +178,7 @@ sealed partial class OverlayManager : IDisposable
                 case 12: ToggleTracking(); break;
                 case 13: Calibrate(); break;
                 case 14: EditProgress(); break;
+                case 15: ToggleCarousel(); break;
             }
         }
         Track();
@@ -206,8 +215,13 @@ sealed partial class OverlayManager : IDisposable
         fallbackPage=page = Math.Clamp(index, 0, Boards.GetArrayLength() - 1);
         previewUntil=0;
         generation++;
+        shopMarks.Hide();
+        shopNamesOnScreen = 0;
+        levelScan.Next = roundScan.Next = shopScan.Next = 0;
+        followedStep = -1;
         comp = pin.GetProperty("comp").GetString() ?? "";
-        Opacity(pin.GetProperty("opacity").GetDouble());
+        SetCarousel(CarouselRound);
+        backdrop = Math.Clamp(pin.GetProperty("opacity").GetDouble(), .6, 1);
         SetStage();
         DrawPanel();
         if (labelMode) DrawLabels();
@@ -219,6 +233,9 @@ sealed partial class OverlayManager : IDisposable
     public void Prepare(J collection, J catalog)
     {
         data = catalog;
+        icons.Clear();
+        splashImages.Clear();
+        shopNames = augmentNames = null;
         library.Clear();
         foreach (var entry in collection.EnumerateArray())
             library[entry.GetProperty("comp").GetString()!] = entry;
@@ -282,7 +299,8 @@ sealed partial class OverlayManager : IDisposable
             next = Enumerable.Range(0, Steps.GetArrayLength()).OrderBy(i=>Math.Abs(Steps[i][2].GetInt32()-lv)).First();
         else
             next = Math.Min(Steps.GetArrayLength()-1,
-                detectedRound == 0 ? StageFor(lv) : detectedRound < 30 ? 0 : detectedRound < 50 ? 1 : 2);
+                detectedRound == 0 || levels.Level > 0 || !automatic ? StageFor(lv) :
+                detectedRound < 30 ? 0 : detectedRound < 50 ? 1 : 2);
         if (next == followedStep) return;
         step = followedStep = next;
         if (visible) reminder = true;
@@ -291,6 +309,7 @@ sealed partial class OverlayManager : IDisposable
     {
         if (!Ready) return;
         page = Math.Clamp(page + delta, 0, Boards.GetArrayLength() - 1);
+        followedStep = -1;
         SetStage();
         if (automatic && Multiple && levels.Level>0)
             previewUntil=Environment.TickCount64+12000;
@@ -303,12 +322,16 @@ sealed partial class OverlayManager : IDisposable
         compact = !compact;
         DrawPanel();
     }
-    public void Opacity(double value) => panel.Opacity = Math.Clamp(value, .6, 1);
+    public void Opacity(double value)
+    {
+        backdrop = Math.Clamp(value, .6, 1);
+        if (Ready && visible) DrawPanel();
+    }
     public void Toggle()
     {
         if (!active) { toast("Bảng đã ghim sẽ tự mở khi vào trận."); return; }
         if (!Ready) { ToggleSelector(); return; }
-        if (visible) { visible = false; panel.Hide(); tips.Hide(); shopMarks.Hide(); inspector.Hide(); CloseProgress(); DrawSelector(); return; }
+        if (visible) { generation++; shopNamesOnScreen = 0; visible = false; panel.Hide(); tips.Hide(); shopMarks.Hide(); inspector.Hide(); CloseProgress(); DrawSelector(); return; }
         OpenPinned();
     }
     void OpenPinned()
@@ -319,7 +342,7 @@ sealed partial class OverlayManager : IDisposable
         zoom = false;
         followedStep = -1;
         x = y = 10;
-        if (hasRoute && detectedRound == 0 && levels.Level == 0) { step = followedStep = 0; }
+        if (Multiple && automatic && detectedRound == 0 && levels.Level == 0) { step = followedStep = 0; }
         else SetStage();
         FollowLevel();
         Through(panel, true);
@@ -336,6 +359,7 @@ sealed partial class OverlayManager : IDisposable
             page=fallbackPage;
         }
         if (active && !focused) generation++;
+        if (!active && focused) levelScan.Next = roundScan.Next = shopScan.Next = 0;
         if (!inMatch || entered)
         {
             if (visible || labelMode || editing || menuOpen) Hide();
@@ -409,7 +433,7 @@ sealed partial class OverlayManager : IDisposable
                 presence.InGame ? "Trong trận. Nhấn Alt + Q để bật hoặc tắt bảng." : "Đang ở ngoài trận. Overlay đã tắt.";
         }
         UpdatePresence(focused, presence.InGame, presence.Match, presence.Tockers);
-        int desired = !active ? 0 : 1 | (visible ? 2 : 0) | (labelMode ? 4 : 0);
+        int desired = !active ? 0 : 1 | (visible ? 2 : 0) | (labelMode ? 4 : 0) | (tockers ? 8 : 0);
         if (desired != keyMode && main != IntPtr.Zero)
         {
             DisableKeys();
@@ -436,9 +460,16 @@ sealed partial class OverlayManager : IDisposable
             {
                 var scale = VisualTreeHelper.GetDpi(shell);
                 var width = rect.R / scale.DpiScaleX;
-                var resized = Math.Abs(frame.Width - width) > 1;
+                var resized = Math.Abs(frame.Width - width) > 1 || Math.Abs(frame.Height - rect.B / scale.DpiScaleY) > 1;
                 frame = new Rect(pt.X / scale.DpiScaleX, pt.Y / scale.DpiScaleY, width, rect.B / scale.DpiScaleY);
-                if (resized && visible) DrawPanel();
+                if (resized && visible)
+                {
+                    labelRegion = default;
+                    generation++;
+                    shopMarks.Hide();
+                    levelScan.Next = roundScan.Next = shopScan.Next = 0;
+                    DrawPanel();
+                }
                 PollLevel(rect.R,rect.B);
             }
         }
@@ -463,7 +494,7 @@ sealed partial class OverlayManager : IDisposable
         }
         if (labelMode) for (int i = 0; i < 3; i++)
         {
-            var w = labels[i]; w.Width = Math.Min(254, frame.Width * separation - 8);
+            var w = labels[i];
             w.Left = frame.Left + frame.Width * (.5 + (i - 1) * separation) - w.Width / 2;
             if (!w.IsVisible) w.Show();
             if (changed && gameActive) RaiseWithoutFocus(w);
@@ -488,26 +519,21 @@ sealed partial class OverlayManager : IDisposable
     void CloseLabels() { labelMode = false; picker?.Close(); Array.Clear(options); foreach (var w in labels) w.Hide(); }
     void DrawLabels()
     {
-        var c = data.GetProperty("comps").EnumerateArray().FirstOrDefault(x => x.GetProperty("id").GetString() == comp);
+        augmentMarks.Hide();
         for (int i = 0; i < 3; i++)
         {
-            var w = labels[i]; var stack = new StackPanel();
-            string hotkey = "Alt + " + (i + 1) + "   ·   " + round;
-            if (options[i] is string id)
+            var w = labels[i];
+            Border badge;
+            if (options[i] is string id) badge = AugmentCard(id);
+            else
             {
-                var a = data.GetProperty("augs").GetProperty(id);
-                var heading = new DockPanel();
-                var chip = Tag(a.GetProperty("tier").GetString()!,22);
-                chip.Margin = new Thickness(0,0,6,0);
-                heading.Children.Add(chip);
-                heading.Children.Add(Txt(a.GetProperty("n").GetString()!,14,Gold,true));
-                stack.Children.Add(heading);
-                string? link = c.ValueKind != JsonValueKind.Undefined && c.GetProperty("links").TryGetProperty(id, out var value) ? value.GetString() : null;
-                stack.Children.Add(Txt(link ?? (comp == "" ? "Chưa ghim bài" : "Chưa có liên kết"), 12, link == null ? "#B5C2D2" : "#FFCE08"));
-                stack.Children.Add(Txt(hotkey + (tockers ? "   ·   Hạng PvP" : "   ·   Hạng chung"), 10, "#ADADB4"));
+                badge = Tile(Center($"Alt + {i + 1}", 12, Muted), Surface, Divider, 6);
+                badge.Width = 60;
+                badge.Height = AugmentHeight;
             }
-            else stack.Children.Add(Txt(hotkey + "   ·   Tra lõi", 13, "#FFCE08", true));
-            w.Content = Panel(stack); Through(w, true);
+            w.Width = badge.Width;
+            w.Content = badge;
+            Through(w, true);
         }
     }
     static Button ButtonOf(string label, Action fn)
@@ -609,6 +635,9 @@ sealed partial class OverlayManager : IDisposable
         File.AppendAllText(path, enter[20..]);
         Check(true);
         if (Ready || visible || menuOpen) throw new Exception("Unpinned default");
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None)) Check(true);
+        Check(true);
+        if (game.Match != 1) throw new Exception("Temporary log lock restarted match");
         Snapshot(selector, "launch.png");
         ToggleSelector();
         Snapshot(selector, "selector.png");
@@ -765,7 +794,7 @@ sealed partial class OverlayManager : IDisposable
             .First(pair => GearOptions(pair.cell, "normal", pair.Item2).Length > 0);
         inspector.Content = InspectorCard(new HoverTarget(trackedCell));
         Snapshot(inspector, "hover-unit.png");
-        inspector.Content = InspectorCard(new HoverTarget(trackedCell, trackedItem));
+        inspector.Content = InspectorCard(new HoverTarget(trackedCell, trackedItem, 0));
         Snapshot(inspector, "hover-item.png");
         var alternate = Current.GetProperty("swaps").EnumerateArray().First().GetProperty("out").GetString();
         var swapCell = Current.GetProperty("cells").EnumerateArray()
@@ -783,10 +812,22 @@ sealed partial class OverlayManager : IDisposable
         DrawPanel();
         SnapshotGroup("hud-progress.png");
         ResetProgress();
-        var augPreview = new StackPanel();
-        foreach (var id in new [] { "DA_BranchingOut", "DA_ItemGrabBag", "DA_SilverDestiny" })
-            augPreview.Children.Add(AugmentCard(id, 220));
-        augmentMarks.Width = 220;
+        var augPreview = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var id in new [] { "DA_EpicRolldown", "DA_Glitterbomb19_RerollExe", "DA_SilverDestiny" })
+        {
+            var badge = AugmentCard(id);
+            var row = (StackPanel)badge.Child;
+            if (badge.Height != 30 || badge.Width > 80 || row.Children.Count is < 1 or > 3 ||
+                row.Children.Cast<UIElement>().Skip(1).Any(child => child is not Image))
+                throw new Exception("Augment badge must contain only tier and portraits");
+            if (id == "DA_Glitterbomb19_RerollExe" && row.Children.Count != 3 ||
+                id == "DA_SilverDestiny" && row.Children.Count != 1)
+                throw new Exception("Unexpected augment portrait count");
+            badge.Margin = new Thickness(5, 0, 5, 0);
+            augPreview.Children.Add(badge);
+        }
+        augPreview.Measure(new Size(double.PositiveInfinity, AugmentHeight));
+        augmentMarks.Width = augPreview.DesiredSize.Width;
         augmentMarks.Content = augPreview;
         Snapshot(augmentMarks, "hud-augments.png");
         if (ArtifactStrip(Current.GetProperty("cells").EnumerateArray().Where(v => v.ValueKind == JsonValueKind.Object).ToArray()) == null)
@@ -805,6 +846,91 @@ sealed partial class OverlayManager : IDisposable
         UpdatePresence(true,true,game.Match+1,true);
         AcceptLevel(2); AcceptLevel(2);
         if(page!=1 || !tockers) throw new Exception("Trial reset sync");
+        AcceptRound(24); AcceptRound(24);
+        if (carouselOpen) throw new Exception("Unexpected PvE carousel");
+        AcceptRound(41); AcceptRound(41); AcceptRound(41);
+        if (step != 0) throw new Exception("Trial level should take precedence over a round-like number");
+        AcceptLevel(6); AcceptLevel(6); AcceptLevel(6);
+        if (step != 1 || page != 5) throw new Exception("Trial level transition");
+        AcceptRound(21); AcceptRound(21);
+        if (detectedRound != 41) throw new Exception("Transient round regression");
+        AcceptRound(21); AcceptRound(21); AcceptRound(21);
+        if (detectedRound != 21) throw new Exception("Round could not recover");
+        ObserveRoundHud([[new("2-5", new Rect(683, 8, 36, 18)), new("3-1", new Rect(930, 8, 36, 18))]],1920,1080);
+        if (roundReads != 0) throw new Exception("Ambiguous round");
+
+        var aphelios = library.FirstOrDefault(entry => entry.Value.GetProperty("name").GetString() == "Heartsteel Aphelios");
+        if (aphelios.Key != null)
+        {
+            UpdatePresence(false, false, game.Match+1, false);
+            UpdatePresence(true, true, game.Match+2, false);
+            ChooseComp(aphelios.Key);
+            AcceptRound(21); AcceptRound(21);
+            AcceptLevel(4); AcceptLevel(4);
+            Snapshot(tips, "aphelios-4.png");
+            bool beforeCarousel = reminder;
+            int beforePage = page;
+            AcceptRound(24);
+            if (carouselOpen) throw new Exception("Unconfirmed carousel");
+            AcceptRound(24);
+            if (!carouselOpen || fullItems || CarouselOptions().Items.Length != 2)
+                throw new Exception("Missing carousel suggestions");
+            Snapshot(tips, "carousel.png");
+            heldPart = "DA_Component_BFSword";
+            DrawTips();
+            var optionsWithSword = CarouselOptions();
+            if (!optionsWithSword.Items.Any(p => p.Result == "DA_InfinityEdge" && p.Take == "DA_Component_SparringGloves") ||
+                optionsWithSword.Items.Any(p => p.Partner != heldPart)) throw new Exception("Incompatible carousel recipe");
+            Snapshot(tips, "carousel-sword.png");
+            var suggestion = optionsWithSword.Items[0];
+            confirmedItems[(suggestion.Owner, suggestion.Result, 0)] = suggestion.Result;
+            var priorityUnit = optionsWithSword.Champions.First();
+            confirmedStars[UnitId(priorityUnit)] = RequiredStars(priorityUnit);
+            RefreshProgress();
+            var remaining = CarouselOptions();
+            if (remaining.Items.Any(p => p.Result == suggestion.Result && p.Owner == suggestion.Owner) ||
+                remaining.Champions.Any(c => UnitId(c) == UnitId(priorityUnit)))
+                throw new Exception("Carousel ignored progress");
+            ResetProgress();
+            AcceptRound(25); AcceptRound(25);
+            if (carouselOpen || reminder != beforeCarousel || page != beforePage) throw new Exception("Carousel did not restore guide");
+            ToggleCarousel();
+            if (!carouselOpen || heldPart != "") throw new Exception("Manual carousel");
+            ToggleCarousel();
+            AcceptRound(42); AcceptRound(42); AcceptRound(42);
+            if (page != 3 || tipLayout.Board.GetProperty("lv").GetInt32() != 4 || tipLayout.Live != 1)
+                throw new Exception("Checkpoint overrode current board");
+            Snapshot(tips, "aphelios.png");
+            var ezreal = Current.GetProperty("cells").EnumerateArray()
+                .FirstOrDefault(s => s.ValueKind == JsonValueKind.Object && UnitId(s) == "DA_Ezreal19");
+            if (ezreal.ValueKind == JsonValueKind.Object)
+            {
+                inspector.Content = InspectorCard(new HoverTarget(ezreal));
+                Snapshot(inspector, "ezreal.png");
+                inspector.Content = InspectorCard(new HoverTarget(ezreal, "DA_InfinityEdge", 0));
+                Snapshot(inspector, "recipe.png");
+                inspector.Content = InspectorCard(new HoverTarget(ezreal, "DA_Deathblade"));
+                Snapshot(inspector, "recipe-double.png");
+                var sword = data.GetProperty("items").GetProperty("DA_Deathblade");
+                if (Recipe(sword) is not ["DA_Component_BFSword", "DA_Component_BFSword"] ||
+                    RecipeLine(data.GetProperty("items").GetProperty("DA_Component_BFSword")) != null)
+                    throw new Exception("Component multiplicity or standalone item");
+                var kayn = Current.GetProperty("cells").EnumerateArray()
+                    .FirstOrDefault(s => s.ValueKind == JsonValueKind.Object && UnitId(s) == "DA_Kayn19");
+                if (kayn.ValueKind == JsonValueKind.Object)
+                {
+                    inspector.Content = InspectorCard(new HoverTarget(kayn));
+                    Snapshot(inspector, "kayn.png");
+                }
+            }
+            AcceptLevel(8); AcceptLevel(8); AcceptLevel(8);
+            Snapshot(tips, "aphelios-8.png");
+            SnapshotGroup("aphelios-overlay.png");
+            AcceptRound(54); AcceptRound(54); AcceptRound(54);
+            if (!carouselOpen || !fullItems || CarouselOptions().Items.Any(p => p.Take != p.Result))
+                throw new Exception("Late carousel mode");
+            Snapshot(tips, "carousel-late.png");
+        }
         Unpin();
         Prepare(collection);
         Check(true);
@@ -838,7 +964,7 @@ sealed partial class OverlayManager : IDisposable
         {
             dc.DrawRectangle(new VisualBrush(board), null, new Rect(0,0,board.ActualWidth,board.ActualHeight));
             if (visible && !menuOpen)
-                dc.DrawRectangle(new VisualBrush(actions), null, new Rect(panel.Width - selector.Width - 7,8,actions.ActualWidth,actions.ActualHeight));
+                dc.DrawRectangle(new VisualBrush(actions), null, new Rect(panel.Width - selector.Width - 7,5,actions.ActualWidth,actions.ActualHeight));
             dc.DrawRectangle(new VisualBrush(bulb), null, new Rect(panel.Width + 5,0,bulb.ActualWidth,bulb.ActualHeight));
         }
         var bmp = new RenderTargetBitmap((int)Math.Ceiling(panel.Width + 5 + tips.Width), height, 96, 96, PixelFormats.Pbgra32);

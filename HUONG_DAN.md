@@ -4,7 +4,7 @@
 
 **Đã ghim bài thì vào trận bảng sẽ tự mở**, mặc định thu gọn ở góc trên trái. Khi chưa ghim, bạn vẫn có nút **Tất cả đội hình** ở góc trên phải. Nút và các bảng chỉ hiện khi TFT đang ở trong trận và đang được chọn.
 
-Bấm **Tất cả đội hình** trên bảng trong trận để mở thư viện AmeeTFT. Chọn bài rồi bấm **Ghim bài** hoặc **Bỏ ghim**. Trên bảng trong trận, **Sơ đồ** mở vị trí tướng và tộc hệ, **Gọn** thu về hàng tướng. **Alt + Q** ẩn hoặc hiện bảng, hoặc mở trình chọn nhanh khi chưa ghim.
+Bấm **Thư viện** trên bảng đã ghim để mở thư viện AmeeTFT. Chọn bài rồi bấm **Ghim bài** hoặc **Bỏ ghim**. Trên bảng trong trận, **Sơ đồ** mở vị trí tướng và tộc hệ, **Gọn** thu về hàng tướng. **Alt + Q** ẩn hoặc hiện bảng, hoặc mở trình chọn nhanh khi chưa ghim.
 
 ## Cài đặt và mở ứng dụng
 
@@ -66,18 +66,27 @@ Mở **Sơ đồ** và bấm số cấp. Bạn có thể đổi biến thể ở
 
 - **Alt + Q** mở bảng hoặc đóng hẳn bảng trong trận hiện tại. Khi bạn chuyển tab, bảng đang mở sẽ ẩn và hiện lại nếu quay về cùng trận. Bảng tự mở lại ở trận kế tiếp nếu bài vẫn được ghim.
 - **Alt + M** chuyển giữa bảng tướng thu gọn và sơ đồ vị trí. Ba sao vàng phía trên chân dung đánh dấu mục tiêu cần nâng lên 3 sao theo bài reroll hoặc bản nháp. Biểu tượng ở cạnh dưới là bộ đồ đề xuất.
-- **Tự động** bật mặc định với bài có nhiều sơ đồ. Trong trận thường và Gà Máy, khi TFT đang có tiêu điểm và bảng ghim đang mở, Windows OCR đọc vùng hiển thị cấp ở góc dưới trái khoảng mỗi giây. Nếu đọc cùng một cấp hai lần liên tiếp, bảng chuyển sang cấp đó hoặc cấp gần nhất có sơ đồ. Bước nhảy nhiều cấp cần ba lần đọc. Dữ liệu cấp được đặt lại khi sang trận mới. Bảng giữ sơ đồ hiện tại khi không đọc được.
-- **Alt + T** bật hoặc tắt tự động. **Alt + ← / →** xem cấp khác trong 12 giây khi đã nhận diện được cấp. Tắt tự động để giữ cấp đã chọn. Mở khóa bằng **Alt + W** để dùng các nút trên bảng và trỏ vào món để đọc tên.
+- **Tự động** bật mặc định với bài có nhiều sơ đồ. Trong trận thường và Gà Máy, khi TFT đang có tiêu điểm và bảng ghim đang mở, Windows OCR tìm nhãn cấp ở góc dưới trái, sau đó đọc riêng vùng nhãn để cập nhật nhanh hơn. Bảng chuyển sau hai lần đọc trùng nhau, hoặc ba lần nếu tăng nhiều cấp. Khi đã nhận nhầm cấp cao, bảng tự sửa sau năm lần liên tiếp đọc được cùng một cấp thấp hơn. Nếu mất tín hiệu, bảng giữ sơ đồ gần nhất và tìm lại nhãn. Sang trận mới, bảng xóa kết quả nhận diện cũ.
+- **Alt + T** bật hoặc tắt tự động. **Alt + ← / →** xem cấp khác trong 12 giây khi đã nhận diện được cấp. Tắt tự động để giữ cấp đã chọn. Nhấn **Alt + W** để kéo bảng. Rê chuột vào ô đồ ngay cả khi bảng đang khóa để xem mô tả và hai mảnh ghép. Nếu đã chọn món thay thế, thẻ hiển thị công thức của món đang mang. Các món không có công thức chỉ hiện loại và hiệu ứng. Trong **Thiết lập**, bạn có thể tăng độ trong suốt của nền mà vẫn giữ nguyên độ rõ của chữ và biểu tượng.
 - Nếu cấp sai hoặc bảng hiện **Alt + L**, đặt con trỏ vào chính giữa **số cấp của bạn** trong game rồi nhấn **Alt + L**, sau đó di chuột ra. Ứng dụng lưu vị trí tương đối để đọc riêng số cấp. Dùng **Thiết lập → Đặt lại vị trí** để xóa điểm đã căn. OCR có thể đọc sai khi đổi tỉ lệ giao diện hoặc HUD bị che. Nếu thiếu OCR, hãy dùng phím chuyển cấp thủ công.
-- Gợi ý tự mở khi vào trận và khi nhận ra mốc mới. Ứng dụng ưu tiên vòng đọc được trên HUD, dùng cấp đã xác nhận khi chưa đọc được vòng. Bấm mũi tên hoặc chấm để xem mốc khác. **A+** chỉnh cỡ chữ, **×** thu gọn. Rê chuột lên tướng hoặc đồ để xem chi tiết và phương án thay thế. Sơ đồ mở rộng có hàng tạo tác phù hợp theo tướng.
+- Gợi ý tự mở khi vào trận và khi nhận ra mốc mới. Vòng đọc được trên HUD xác định mốc của lộ trình. Khi đã xác nhận cấp, hình tướng, trang bị và lời hướng dẫn theo sơ đồ cấp đang hiển thị. Trong Gà Máy, cấp đã xác nhận quyết định giai đoạn. Bấm mũi tên để xem trước rồi chọn **Về mốc hiện tại** để tiếp tục theo dõi. **A+** chỉnh cỡ chữ, **×** thu gọn. Rê chuột lên tướng hoặc đồ để xem chi tiết và phương án thay thế. Sơ đồ mở rộng có hàng tạo tác phù hợp theo tướng.
 - 68 bài đều có sơ đồ từ cấp 1 tới 10. 25 bài có thêm sơ đồ cấp 11. Nhãn **MetaTFT** dùng danh sách tướng theo cấp từ nguồn. Nhãn **Gợi ý AmeeTFT** dùng phương án tham khảo khi nguồn thiếu mẫu, cân nhắc giá, tộc hệ và đội hình lân cận. Các món giữ đồ là gợi ý phổ biến của tướng, có thể chưa đủ để ghép ở cấp đó. Bảng không nhận diện trang bị đang cầm trong trận.
 - Khi ghim bản nháp đã chỉnh từ giáo án, app thay sơ đồ tương ứng với số tướng của bản nháp và giữ lại các cấp khác của bài gốc. Bản nháp tạo mới hoàn toàn chỉ có một sơ đồ do bạn xếp.
+
+### Đi chợ
+
+Bảng đi chợ tự mở trong trận thường khi nhận diện vòng 2-4, 3-4, 4-4 và các vòng tương tự về sau. Bảng lộ trình trở lại khi ứng dụng xác nhận vòng tiếp theo. **Alt + G** mở hoặc đóng bảng thủ công trong lúc đã ghim bài. Chế độ Gà Máy dùng hướng dẫn riêng.
+
+- Chọn một mảnh đang giữ để xem mảnh cần lấy, món có thể ghép và người nhận. Ví dụ, nếu đã có Kiếm B.F. trong bài Heartsteel Aphelios, chọn biểu tượng kiếm để tìm Găng Đấu Tập ghép Vô Cực Kiếm. Bấm lại để bỏ lựa chọn.
+- Dùng **Xem đồ ghép** nếu vòng có sẵn trang bị hoàn chỉnh. Từ 5-4, bảng mặc định hiện đồ ghép. Chọn **Xem mảnh** để chuyển lại.
+- So sánh hai lựa chọn với những gì còn trên vòng. Khi cùng món, xem hàng chân dung bên dưới để chọn tướng. Bảng dựa trên bài ghim, mục tiêu nâng sao và tiến độ bạn xác nhận bằng **Alt + D**. Ứng dụng không tự đọc các tướng đang xoay hoặc mảnh trong kho.
 
 **Tiến độ trong trận**
 
 - Rê vào tướng hoặc ô đồ trong bảng rồi bấm **Alt + D**. Chọn số sao đang có hoặc món đang mang. App làm mờ tướng khi đủ mục tiêu 2 hoặc 3 sao và làm mờ ô đồ khi xác nhận món chính hoặc món thay thế. Tiến độ đặt lại khi sang trận mới.
 - Bấm **Cấp** trên overlay để chọn sơ đồ cấp hoặc bật đọc cấp tự động. Khi HUD đang ẩn số cấp, bảng giữ cấp đọc được gần nhất.
-- Màn chọn nâng cấp có nhãn tier và các bài liên kết nếu đọc được tên các lõi. Với lõi cho Ấn hoặc lõi ngẫu nhiên, gợi ý phụ thuộc vào phần thưởng thật.
+- Trong cửa hàng, tướng còn cần mua được đánh dấu bằng một khung tĩnh có logo AmeeTFT ở góc trên bên phải. Bảng cần đọc được tên và xác định được viền ô. Nếu cửa hàng bị che, dấu có thể xuất hiện muộn hoặc biến mất.
+- Mỗi nhãn nâng cấp hiển thị hạng của lõi và tối đa hai chân dung chủ lực khác nhau. Nếu bài đang ghim phù hợp, chân dung của bài đó đứng đầu. Lõi chưa có bài liên kết chỉ hiện hạng.
 
 ## Phím tắt
 
@@ -93,6 +102,8 @@ Trong ứng dụng, dùng **Ctrl + K** để tìm bài, tướng, trang bị, n�
 | Alt + W | Mở khóa để kéo bảng, bấm lần nữa để khóa |
 | Alt + E | Chuyển mốc lộ trình hoặc giai đoạn Gà Máy |
 | Alt + R | Đóng hoặc mở bóng đèn và mốc cấp nếu có. Với ghi chú cá nhân, có thể đọc thành tiếng nếu có giọng Việt |
+| Alt + G | Mở hoặc đóng gợi ý đi chợ trong trận thường |
+| Alt + D | Xác nhận sao hoặc món đang mang cho tướng |
 | Alt + A | Mở hoặc đóng cả ba nhãn nâng cấp |
 | Alt + 1, 2, 3 | Tra cứu ô trái, giữa, phải khi nhãn đang mở |
 | Alt + C | Căn nhãn đang mở |

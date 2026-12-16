@@ -128,3 +128,14 @@
     align-content:start;border-top:0;border-left:1px solid #343438;padding:0 0 0 12px;
   }
 }
+
+.trial-hint {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+.trial-hint + .trial-hint { border-top: 1px solid #ffffff1c; }
+.trial-hint p { margin: 0; line-height: 1.5; }
+.trial-hint b { display:block; color: #83e5c8; }

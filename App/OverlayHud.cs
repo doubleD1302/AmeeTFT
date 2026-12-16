@@ -1,4 +1,7 @@
 using System.Text.RegularExpressions;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,12 +14,14 @@ sealed partial class OverlayManager
 {
     readonly Window shopMarks = Float(1);
     Dictionary<string, string>? shopNames;
-    long nextRoundRead, nextShopRead, shopMarkUntil;
+    long shopMarkUntil;
     int shopNamesOnScreen;
     int detectedRound, roundCandidate, roundReads, followedStep = -1;
     static readonly Regex roundPattern = new(@"(?<![0-9])([1-9])[ ]*[-–−][ ]*([1-9])(?![0-9])", RegexOptions.CultureInvariant);
     double roundHudRight;
-    string shopLayout = "";
+    readonly List<(string Name, Rect Box, long Seen)> markedSlots = [];
+    (int X, int Y, int Width, int Height, double Dpi) shopLayout;
+    BitmapImage? shopLogo;
 
     static int RoundCode(string text)
     {
@@ -26,10 +31,18 @@ sealed partial class OverlayManager
 
     void AcceptRound(int value)
     {
-        if (value <= detectedRound) { roundCandidate = roundReads = 0; return; }
+        if (carouselOpen && value == detectedRound && value != 0) lastCarouselSeen = Environment.TickCount64;
+        if (value == 0 || value == detectedRound || (!tockers && (value % 10 > 7 || value > 87)))
+        {
+            roundCandidate = roundReads = 0;
+            return;
+        }
         if (value != roundCandidate) { roundCandidate = value; roundReads = 0; }
-        if (++roundReads < 2) return;
+        int required = value < detectedRound ? 5 : detectedRound > 0 && value > detectedRound + 10 ? 3 : 2;
+        if (++roundReads < required) return;
+        roundCandidate = roundReads = 0;
         detectedRound = value;
+        SetCarousel(CarouselRound);
         SetStage();
         DrawTips();
     }
@@ -52,13 +65,14 @@ sealed partial class OverlayManager
                         bounds.Union(line[j].Bounds);
                     }
                     int roundCode = RoundCode(value);
-                    if (roundCode == 0 || bounds.X < width * .28 || bounds.X > width * .58) continue;
+                    if (roundCode == 0 || bounds.X < width * .28 || bounds.X > width * .58 ||
+                        bounds.Top > height * .058 || bounds.Width > height * .1) continue;
                     matches.Add((roundCode, bounds));
                     break;
                 }
             }
         }
-        if (matches.Count == 0) { AcceptRound(0); return; }
+        if (matches.Select(r => r.Round).Distinct().Count() != 1) { AcceptRound(0); return; }
         var match = matches.OrderBy(v => v.Rect.Y).First();
         var edge = (match.Rect.Right + height * .59) / width;
         roundHudRight = Math.Clamp(edge, .76, .91);
@@ -68,13 +82,14 @@ sealed partial class OverlayManager
     void ResetHud()
     {
         detectedRound = roundCandidate = roundReads = 0;
+        SetCarousel(false);
         followedStep = -1;
         roundHudRight = 0;
-        nextRoundRead = nextShopRead = shopMarkUntil = 0;
+        roundScan.Next = shopScan.Next = shopMarkUntil = 0;
         shopNamesOnScreen = 0;
         ResetAugmentHud();
         shopMarks.Hide();
-        shopLayout = "";
+        markedSlots.Clear();
     }
 
     static string ShopName(string text) => string.Concat(Norm(text).Where(char.IsAsciiLetterOrDigit));
@@ -127,7 +142,21 @@ sealed partial class OverlayManager
             .OrderByDescending(row => row.Length).ThenByDescending(row => row[0].Location.Bottom).First();
     }
 
-    void ShowShopMarks(HudWord[][] lines, int pixelWidth, int pixelHeight)
+    Grid ShopFrame(double width, double height)
+    {
+        shopLogo ??= new BitmapImage(new Uri(System.IO.Path.Combine(Program.Www, "brand", "amee.png")));
+        var plate = new Grid { Width = width, Height = height, SnapsToDevicePixels = true };
+        var rim = new Border { BorderBrush = ColorOf(Gold), BorderThickness = new Thickness(Math.Clamp(width * .014, 2, 4)) };
+        plate.Children.Add(rim);
+        double size = Math.Clamp(width * .155, 17, 34);
+        var logo = new Image { Source = shopLogo, Width = size, Height = size, Margin = new Thickness(0, 4, 4, 0),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
+        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+        plate.Children.Add(logo);
+        return plate;
+    }
+
+    void ShowShopMarks(HudWord[][] lines, ShopCapture capture)
     {
         shopNames ??= ShopNames();
         var units = data.GetProperty("units");
@@ -143,40 +172,57 @@ sealed partial class OverlayManager
             Add(guide.GetProperty("cells"));
         var rowHits = FindShopNames(lines, shopNames);
         shopNamesOnScreen = rowHits.Length;
-        var hits = rowHits.Where(hit => wanted.Contains(hit.Name) && !CompletedShopName(hit.Name)).ToArray();
-        if (hits.Length == 0)
-        {
-            if (rowHits.Length > 0 || Environment.TickCount64 >= shopMarkUntil) shopMarks.Hide();
-            return;
-        }
-        double sx = frame.Width / pixelWidth, sy = frame.Height / pixelHeight;
-        double top = hits.Min(hit => hit.Location.Top) * sy - 61;
-        var geometry = string.Join("|", hits.Select(hit => (hit.Name, X: Math.Round((hit.Location.Left + hit.Location.Width / 2) * sx / 6))));
-        string layout = $"{frame.Width:0}:{top / 5:0}:{geometry}";
-        shopMarks.Left = frame.Left;
-        shopMarks.Top = frame.Top + top;
-        shopMarkUntil = Environment.TickCount64 + 1150;
-        if (layout == shopLayout && shopMarks.IsVisible) return;
+        var now = Environment.TickCount64;
+        var pitch = ShopCapture.Pitch(rowHits.Select(r => r.Location).ToArray());
+        var origin = new Pt { X = capture.X, Y = capture.Y };
+        if (!ClientToScreen(gameWindow, ref origin)) return;
+        Through(shopMarks, true);
+        var hwnd = new WindowInteropHelper(shopMarks).Handle;
+        // Position the layered window in physical pixels, including on a monitor
+        // whose scale differs from the desktop app's monitor.
+        if (!shopMarks.IsVisible || origin.X != shopLayout.X || origin.Y != shopLayout.Y)
+            SetWindowPos(hwnd, new IntPtr(-1), origin.X, origin.Y, 0, 0, 0x0011);
+        var dpi = VisualTreeHelper.GetDpi(shopMarks).DpiScaleX;
+        var layout = (origin.X, origin.Y, capture.Width, capture.Height, dpi);
+        bool changed = layout != shopLayout || !shopMarks.IsVisible;
+        if (changed) markedSlots.Clear();
         shopLayout = layout;
-        var canvas = new Canvas { Height = 73, IsHitTestVisible = false };
-        double plateWidth = Math.Clamp(frame.Height * .116, 90, 130);
-        foreach (var hit in hits)
+        foreach (var hit in rowHits)
         {
-            var plate = new Grid { Width = plateWidth, Height = 65 };
-            var rim = Tile(new Border(), "#152AEDBA", Gold, 7);
-            rim.BorderThickness = new Thickness(2, 3, 2, 2);
-            plate.Children.Add(rim);
-            var mark = Tile(Center("CẦN", 12, "#132921"), Gold, "#C7FFE9", 4, 1);
-            mark.Margin = new Thickness(5, 5, 0, 0);
-            mark.VerticalAlignment = VerticalAlignment.Top;
-            mark.HorizontalAlignment = HorizontalAlignment.Left;
-            plate.Children.Add(mark);
-            Canvas.SetLeft(plate, Math.Max(0, (hit.Location.Left + hit.Location.Width / 2) * sx - plateWidth / 2));
+            int index = markedSlots.FindIndex(s => Math.Abs(s.Box.Left + s.Box.Width * .043 - hit.Location.Left) < s.Box.Width * .12);
+            if (index >= 0 && markedSlots[index].Name == hit.Name && !CompletedShopName(hit.Name) && wanted.Contains(hit.Name))
+            {
+                // Repeated reads, including slight OCR jitter, leave the visual untouched.
+                markedSlots[index] = (hit.Name, markedSlots[index].Box, now);
+                continue;
+            }
+            if (index >= 0) { markedSlots.RemoveAt(index); changed = true; }
+            if (!wanted.Contains(hit.Name) || CompletedShopName(hit.Name)) continue;
+            var box = capture.Locate(hit.Location, pitch);
+            if (box.IsEmpty && pitch > 0) box = capture.Locate(hit.Location, 0);
+            if (box.IsEmpty) continue;
+            markedSlots.Add((hit.Name, box, now));
+            changed = true;
+        }
+        // A missed OCR sample is common while hovering or buying a neighbour.
+        changed |= markedSlots.RemoveAll(s => now - s.Seen > 1250) > 0;
+        if (markedSlots.Count == 0) { shopMarks.Hide(); return; }
+        shopMarkUntil = now + 2050;
+        if (!changed) return;
+        var canvas = new Canvas { Height = capture.Height / dpi, IsHitTestVisible = false };
+        foreach (var (_, box, _) in markedSlots)
+        {
+            var plate = ShopFrame(box.Width / dpi, box.Height / dpi);
+            Canvas.SetLeft(plate, (box.Left - capture.X) / dpi);
+            Canvas.SetTop(plate, (box.Top - capture.Y) / dpi);
             canvas.Children.Add(plate);
         }
-        shopMarks.Width = frame.Width;
+        shopMarks.Width = capture.Width / dpi;
         shopMarks.Content = canvas;
-        Through(shopMarks, true);
-        if (!shopMarks.IsVisible) shopMarks.Show();
+        if (!shopMarks.IsVisible)
+        {
+            shopMarks.Show();
+            SetWindowPos(hwnd, new IntPtr(-1), origin.X, origin.Y, 0, 0, 0x0011);
+        }
     }
 }

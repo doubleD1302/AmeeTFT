@@ -1,4 +1,4 @@
-import { progression, lineup } from "./levels.js";
+import { progression, lineup, chosen } from "./levels.js";
 import { activeTraits, suggestedAugments } from "./core.js";
 import { compCore } from "./comps.js";
 
@@ -51,7 +51,7 @@ export function roadmap(db, c) {
     const focus = names((stars.length ? stars : targets.length ? targets : [carry]).slice(0, 3));
     let title, text;
     if (!i) {
-      title = slow ? `Giữ bản sao cho bài reroll cấp ${target}` : `Dựng khung cho ${name(carry)}`;
+      title = slow ? `Giữ bản sao cho bài reroll cấp ${target}` : `Giữ máu trước khi hoàn thiện đội hình ${name(carry)}`;
       text = front ? `Để ${name(front)} chịu sát thương đầu tiên.` : `Ưu tiên ghép một cặp hai sao để giữ máu.`;
       if (synergy) text += ` Mốc đầu tiên là ${synergy}.`;
       if (lv === 3) text += " Chưa cần mua kinh nghiệm nếu đội hình đang ổn.";
@@ -94,7 +94,7 @@ export function roadmap(db, c) {
     const items = holder?.items ?? [];
     let gear = "";
     if (owner && items.length) {
-      gear = temporary.includes(owner) ? `${name(owner)} có thể giữ tạm ${I[items[0]].n}.`
+      gear = temporary.includes(owner) ? `Nếu đã ghép ${I[items[0]].n}, hãy để ${name(owner)} cầm trong lúc chờ chủ lực.`
         : `${name(owner)} ưu tiên ${items.slice(0,lv >= target ? 2 : 1).map(k => I[k].n).join(" và ")}.`;
     }
     const change = adds.length ? `Thêm ${names(adds)}${drops.length ? ". Rút " + names(drops) : ""}.` : "";
@@ -113,24 +113,106 @@ export function guideSteps(db,c) {
 
 export function overlaySteps(db, c, trials = null) {
   const route = roadmap(db, c);
-  const name = id => db.units[id].n;
-  const {damage:carry} = compCore(db,c);
-  const targets = c.style.startsWith("lvl") ? c.stars.filter(id => c.ids.includes(id)) : [];
-  const actions = r => {
-    const front = r.front;
-    const lineup = r.adds.length ? `Thêm ${r.adds.map(name).join(", ")}${r.drops.length ? " · Rút " + r.drops.map(name).join(", ") : ""}`
-      : targets.length && r.lv >= Number(c.style.slice(-1)) - 1 ? targets.map(name).join(", ") + " → 3 sao"
-      : `Chuẩn bị ${name(carry)}${front && front !== carry ? " · Tuyến trước " + name(front) : ""}`;
-    return [
-      ["Tướng", lineup],
-      ...(r.gear ? [["Đồ", r.gear]] : []),
-      ...(front ? [["Vị trí", `${name(front)} đón sát thương${front !== carry && r.ids.includes(carry) ? " · che cho " + name(carry) : ""}.`]] : []),
-    ];
-  };
-  if (!trials) return route.map(r => [r.round, r.summary, r.lv, r.title, r.measured, actions(r)]);
-  const points = [4, 6, 8].map(lv => route.find(r => r.lv >= lv) || route.at(-1));
-  return trials.map(([label], i) => {
-    const r = points[i], rows = actions(r);
-    return [label, rows.map(([, value]) => value).join(" "), r.lv, r.title, false, rows];
+  const points = trials ? [4, 6, 8].map(lv => route.find(r => r.lv >= lv) || route.at(-1)) : route;
+  return points.map((r, i) => {
+    const board = lineup(db, c, chosen(db, c, r.idx));
+    const { title, rows } = boardAdvice(db, c, board, Boolean(trials), r);
+    return [trials ? trials[i][0] : r.round, rows.map(row => row[1]).join(" "), r.lv,
+      title, !trials && r.measured, rows];
   });
+}
+
+// Rows carry catalog IDs so the desktop guide and the native HUD use the same illustrations.
+export function boardAdvice(db, c, board, trial = false, checkpoint = null) {
+  const { units: U, items: I } = db;
+  const { cells, lv, temporary } = board;
+  const { damage: carry } = compCore(db, c);
+  const occupied = cells.filter(Boolean);
+  const has = id => occupied.some(s => s.u === id);
+  const name = id => U[id].n;
+  const tank = id => id !== carry && U[id].role.includes("Tank");
+  const front = occupied.find(s => tank(s.u) && s.items.length) || occupied.find(s => tank(s.u))
+    || occupied.find(s => U[s.u].rng <= 2 && s.u !== carry);
+  const dealer = occupied.find(s => s.u === carry) ||
+    occupied.find(s => s.items.length && !tank(s.u)) || occupied.find(s => U[s.u].rng > 2) || occupied.at(-1);
+  const lead = dealer.u;
+  const slow = c.style.startsWith("lvl");
+  const target = Number(c.style.at(-1)) || 8;
+  const priority = [carry, ...c.stars].find(id => has(id) && c.stars.includes(id));
+  const rows = [];
+  let title, move, focus = lead;
+  if (trial) {
+    const ranged = U[lead].rng > 2;
+    title = lv <= 5 ? "Chuẩn bị cho đợt quái tiếp theo" : lv <= 7 ? "Kiểm tra sức mạnh đội hình" : "Chuẩn bị đối đầu với trùm";
+    move = ranged
+      ? `Xem hướng quái tiến vào trước khi bắt đầu. Đặt ${name(lead)} ở phía sau, lệch khỏi đường quái áp sát.`
+      : `Đặt ${name(lead)} ở cánh để tiếp cận quái sau khi hàng trước đã vào giao tranh.`;
+    if (lv >= 8) move = `Quan sát vùng tấn công của trùm. Tách ${name(lead)} khỏi các tướng gây sát thương khác để tránh bị trúng cùng một đòn.`;
+  } else if (slow && priority && lv === target) {
+    focus = priority;
+    title = `Nâng ${name(priority)} lên 3 sao`;
+    move = `Nếu đội hình vẫn giữ được máu, hãy dùng phần vàng trên 50 để đổi cửa hàng. Khi đã có ${name(priority)} 3 sao, dành vàng lên cấp.`;
+  } else if (lv < target) {
+    title = slow ? `Tích vàng đến cấp ${target}` : `Giữ máu với ${name(lead)}`;
+    move = slow && priority
+      ? `Giữ các bản sao của ${name(priority)} khi gặp trong cửa hàng. Chờ đến cấp ${target} mới tập trung tìm thêm để nâng sao.`
+      : `Ưu tiên nâng ${name(lead)} lên 2 sao nếu đã có một cặp. Khi thắng ổn định, dành vàng mua kinh nghiệm để lên cấp ${target}.`;
+    if (slow && priority) focus = priority;
+    if (c.hero && lv <= 4) move = `Hướng này cần lõi ${db.augs[c.hero].n} cho ${name(carry)}. Nếu chưa có lõi, hãy giữ các cặp tướng dễ nâng sao trước.`;
+  } else if (has(carry)) {
+    title = `Hoàn thiện đội hình ${name(carry)}`;
+    move = slow && priority
+      ? `Khi ${name(priority)} đã đạt 3 sao, ưu tiên bổ sung tướng hỗ trợ. Chỉ tìm thêm bản sao của tướng phụ nếu còn đủ vàng.`
+      : `Ưu tiên tìm ${name(carry)} 2 sao trước khi lên cấp tiếp. Chỉ đổi người giữ đồ khi đã có tướng thay thế trên bàn.`;
+    if (checkpoint?.adds.length && lv > target) {
+      focus = checkpoint.adds[0];
+      move = `Có thể bổ sung ${name(focus)} ở cấp ${lv}. Trước khi thay tướng, hãy kiểm tra những mốc tộc hệ đang giúp đội hình giữ máu.`;
+    }
+  } else {
+    title = `Duy trì sát thương với ${name(lead)}`;
+    move = `Nếu chưa tìm được ${name(carry)}, hãy giữ ${name(lead)} trên bàn. Đợi đến khi có người nhận trang bị rồi mới đổi tướng.`;
+  }
+  if (!trial && checkpoint?.round === "2-5" && front && lv < target) {
+    title = "Củng cố hàng trước";
+    focus = front.u;
+    move = `Nếu ${name(front.u)} thường gục sớm, hãy tìm thêm bản sao để nâng lên 2 sao. Khi hàng trước đã trụ đủ lâu, tiếp tục tích vàng lên cấp ${target}.`;
+  }
+  if (!trial && checkpoint?.round === "4-2" && slow && lv === target && priority) {
+    title = `Kiểm tra tiến độ của ${name(priority)}`;
+    move = `Nếu chỉ còn thiếu một hoặc hai bản sao của ${name(priority)}, có thể đổi cửa hàng thêm vài lượt. Nếu còn thiếu nhiều và có người chơi cùng bài, hãy dành vàng lên cấp.`;
+  }
+  rows.push([trial ? "Đợt quái" : "Mục tiêu", move, focus]);
+
+  // Only propose a transfer if that specific item is in the eventual build.
+  const holder = occupied.find(s => s.u === checkpoint?.owner && s.items.length) ||
+    (dealer.items.length ? dealer : occupied.find(s => s.items.length));
+  if (holder) {
+    const shared = holder.items.find(key => c.gear[carry]?.includes(key));
+    const key = shared || holder.items[0];
+    const item = I[key];
+    const recipe = item.recipe?.map(id => I[id]?.n).filter(Boolean);
+    const parts = recipe?.length === 2 && recipe[0] === recipe[1] ? "hai " + recipe[0] : recipe?.join(" với ");
+    const text = temporary.includes(holder.u) && shared && holder.u !== carry && !has(carry)
+      ? `Để ${name(holder.u)} cầm ${item.n} trong lúc chờ ${name(carry)}. Chuyển món này khi ${name(carry)} sẵn sàng vào sân.`
+      : recipe?.length === 2
+        ? `Ghép ${parts} thành ${item.n} cho ${name(holder.u)}.`
+        : `Nếu có ${item.n}, hãy ưu tiên cho ${name(holder.u)} sử dụng trong đội hình này.`;
+    rows.push(["Trang bị", text, key, holder.u]);
+  }
+  if (front && front.u !== lead) {
+    const guard = name(front.u);
+    const place = s => {
+      const i = cells.indexOf(s);
+      const row = ["hàng đầu", "hàng thứ hai", "hàng thứ ba", "hàng cuối"][Math.floor(i / 7)];
+      const column = i % 7;
+      return (column < 2 ? "bên trái " : column > 4 ? "bên phải " : "ở giữa ") + row;
+    };
+    const position = `Xếp ${guard} ${place(front)} và ${name(lead)} ${place(dealer)}. ` +
+      (U[lead].rng > 2 ? "Nếu đối thủ áp sát từ cánh, hãy đưa chủ lực vào trong một ô."
+        : `Tránh để ${name(lead)} phải nhận toàn bộ sát thương đầu trận.`);
+    rows.push([trial ? "Chống chịu" : "Vị trí", trial
+      ? `Để ${guard} chặn hướng quái tiến vào. Nếu ${guard} gục trước khi ${name(lead)} kịp tung chiêu, hãy bổ sung trang bị phòng thủ.`
+      : position, front.u]);
+  }
+  return { title, rows };
 }

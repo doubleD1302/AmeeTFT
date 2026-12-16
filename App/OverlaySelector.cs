@@ -25,9 +25,16 @@ sealed partial class OverlayManager
         box.Width = box.Height = size;
         return box;
     }
-    static Grid PreviewIcon(string id, J entry, int size)
+    Grid PreviewIcon(string id, J entry, int size)
     {
-        var grid = new Grid { Width = size + 4, Height = size + 4, ToolTip = entry.GetProperty("n").GetString() };
+        var title = entry.GetProperty("n").GetString();
+        if (Recipe(entry) is { Length: 2 } recipe)
+        {
+            var items = data.GetProperty("items");
+            title += "\n" + string.Join(" + ", recipe.Select(k => items.TryGetProperty(k, out var part)
+                ? part.GetProperty("n").GetString() : k));
+        }
+        var grid = new Grid { Width = size + 4, Height = size + 4, ToolTip = title };
         var image = Icon(id, size);
         image.Clip = new RectangleGeometry(new Rect(0,0,size,size), 4,4);
         grid.Children.Add(image);
@@ -97,14 +104,14 @@ sealed partial class OverlayManager
         selector.Width = menuOpen ? 403 : visible ? ActionsWidth : 163;
         if (!menuOpen)
         {
-            var launch = ButtonText("Tất cả đội hình ↗", "Mở thư viện đội hình trong AmeeTFT", OpenMainComps, true);
+            var launch = ButtonText(visible ? "Thư viện" : "Tất cả đội hình ↗", "Mở thư viện đội hình trong AmeeTFT", OpenMainComps, true);
             launch.Height = 30;
             if (visible)
             {
                 // The controls have their own clickable window so the board can pass clicks through.
                 var actions = new Grid();
-                actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
-                actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
+                actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(53) });
+                actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(50) });
                 actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
                 var level = ButtonText("Cấp " + Current.GetProperty("lv").GetInt32(), "Đổi cấp hoặc bật theo dõi", EditLevel);
