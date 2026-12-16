@@ -84,7 +84,7 @@ sealed partial class OverlayManager : IDisposable
     readonly Window tips = Float(40);
     readonly Window[] labels = [Float(60), Float(60), Float(60)];
     readonly string?[] options = new string?[3];
-    readonly string[] shortcuts = ["Q", "W", "E", "R", "A", "1", "2", "3", "M", "←", "→", "C", "T", "L", "D", "G"];
+    readonly string[] shortcuts = ["Q", "W", "E", "R", "A", "1", "2", "3", "M", "←", "→", "C", "T", "L", "G"];
     readonly HashSet<int> registered = [];
     int keyMode;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -121,6 +121,7 @@ sealed partial class OverlayManager : IDisposable
             separation = savedSpacing.GetDouble();
         panel.MouseLeftButtonDown += (_, e) => { if (!locked && e.ButtonState == MouseButtonState.Pressed) { panel.DragMove(); x = panel.Left - frame.X; y = panel.Top - frame.Y; SavePos(); } };
         timer.Tick += (_, _) => Track();
+        shopTimer.Tick += (_, _) => PollShop();
         hoverTimer.Tick += (_, _) => TrackInspector();
         frame = new Rect(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
     }
@@ -131,6 +132,7 @@ sealed partial class OverlayManager : IDisposable
         HwndSource.FromHwnd(main)?.AddHook(Hook);
         timer.Start();
         hoverTimer.Start();
+        shopTimer.Start();
         return Status;
     }
     string EnableKeys()
@@ -138,7 +140,7 @@ sealed partial class OverlayManager : IDisposable
         List<string> failures = [];
         for (int i = 0; i < shortcuts.Length; i++)
         {
-            if (i == 15 && tockers) continue;
+            if (i == 14 && tockers) continue;
             if (i is >= 5 and <= 7 or 11 ? !labelMode : i is not (0 or 4) && !visible) continue;
             uint key = i switch { 9 => 0x25, 10 => 0x27, _ => shortcuts[i][0] };
             if (RegisterHotKey(main, 210 + i, 0x4001, key)) registered.Add(i);
@@ -181,8 +183,7 @@ sealed partial class OverlayManager : IDisposable
                 case 10: ChangeLevel(1); break;
                 case 12: ToggleTracking(); break;
                 case 13: Calibrate(); break;
-                case 14: EditProgress(); break;
-                case 15: ToggleCarousel(); break;
+                case 14: ToggleCarousel(); break;
             }
         }
         Track();
@@ -240,6 +241,7 @@ sealed partial class OverlayManager : IDisposable
         generation++;
         data = catalog;
         augmentVision = new AugmentVision(catalog);
+        itemVision = new ItemVision(catalog);
         icons.Clear();
         splashImages.Clear();
         shopNames = null;
@@ -456,6 +458,7 @@ sealed partial class OverlayManager : IDisposable
                 presence.InGame ? "Trong trận. Nhấn Alt + Q để bật hoặc tắt bảng." : "Đang ở ngoài trận. Overlay đã tắt.";
         }
         UpdatePresence(focused, presence.InGame, presence.Match, presence.Tockers);
+        if (focused && InMatch && presence.UnitUpdates.Count > 0) ObserveUnits(presence.UnitUpdates);
         int desired = !active ? 0 : 1 | (visible ? 2 : 0) | (labelMode ? 4 : 0) | (tockers ? 8 : 0);
         if (desired != keyMode && main != IntPtr.Zero)
         {
@@ -671,6 +674,23 @@ sealed partial class OverlayManager : IDisposable
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None)) Check(true);
         Check(true);
         if (game.Match != 1) throw new Exception("Temporary log lock restarted match");
+        const string audio = "TFT: [Client] TFTAudioEventSubsystem: ";
+        const string actor = "Actor[TFTCharacter_42 {DA_Kayn19}]";
+        File.AppendAllText(path, audio + "Trigger[Audio.Event.VO.Unit.Spell] " + actor + "\n" +
+            audio + "Trigger[Audio.Event.VO.Unit.Purchase] " + actor);
+        Check(true);
+        if (game.UnitUpdates.Count != 0) throw new Exception("Partial purchase or unrelated spell");
+        File.AppendAllText(path, "\r\n");
+        Check(true);
+        ObserveUnits(game.UnitUpdates);
+        if (confirmedStars.GetValueOrDefault("DA_Kayn19") != 1) throw new Exception("Missed purchase");
+        File.AppendAllText(path, audio + actor + " and Event[Audio.Event.VO.Unit.StarUp.3Star] was blocked\n" +
+            audio + "Trigger[Audio.Event.VO.Unit.StarUp.2Star] " + actor + "\n");
+        Check(true);
+        ObserveUnits(game.UnitUpdates);
+        ObserveUnits(new() { ["DA_Kayn19"] = 1 });
+        if (confirmedStars["DA_Kayn19"] != 3) throw new Exception("Star upgrade lost on secondary merge");
+        ResetProgress();
         Snapshot(selector, "launch.png");
         TestSuggestions();
         ToggleSelector();
@@ -911,6 +931,31 @@ sealed partial class OverlayManager : IDisposable
             Snapshot(tips,"malzahar.png");
             if (tips.Width>320 || ((FrameworkElement)tips.Content).ActualHeight>240)
                 throw new Exception("Compact advice footprint");
+            const string rod="DA_Component_NeedlesslyLargeRod", glove="DA_Component_SparringGloves";
+            const string gauntlet="DA_JeweledGauntlet";
+            var itemHint=Current.GetProperty("advice").GetProperty("rows").EnumerateArray().First(h=>h[0].GetString()=="Trang bị");
+            ObserveUnits(new() { ["DA_Malzahar19"]=2 });
+            var recipe=new ItemVision.Reading([rod,glove],[]);
+            ObserveEquipment(recipe);
+            if (rack.Length!=0 || InRack([rod],rod,rod) || !InRack([rod,rod],rod,rod))
+                throw new Exception("Unstable rack or repeated component count");
+            ObserveEquipment(recipe);
+            var craft=LiveGear(itemHint);
+            if (craft[2].GetString()!=gauntlet || craft[3].GetString()!="DA_Malzahar19" ||
+                !craft[4].GetProperty("brief").GetString()!.Contains("Ghép ngay"))
+                throw new Exception("Craftable carry gear missed: "+craft);
+            Snapshot(tips,"live-craft.png");
+            var loose=new ItemVision.Reading([gauntlet],[]);
+            ObserveEquipment(loose); ObserveEquipment(loose);
+            if (!LiveGear(itemHint)[4].GetProperty("available").GetBoolean())
+                throw new Exception("Suggested crafting an available item");
+            var equipped=new ItemVision.Reading([rod],[gauntlet]);
+            ObserveEquipment(equipped); ObserveEquipment(equipped);
+            if (LiveGear(itemHint)[2].GetString()==gauntlet || confirmedItems.Count!=0)
+                throw new Exception("Repeated equipped item or invented recipient");
+            Snapshot(tips,"live-next.png");
+            ResetProgress();
+            DrawPanel();
             zoom=true; DrawTips();
             Snapshot(tips,"malzahar-full.png");
         }
@@ -1041,6 +1086,6 @@ sealed partial class OverlayManager : IDisposable
         using var file=File.Create(Path.Combine(Program.Root,name));
         encoder.Save(file);
     }
-    public void Dispose() { generation++; timer.Stop(); hoverTimer.Stop(); DisableKeys(); picker?.Close(); foreach (var w in labels) w.Close(); progressMenu.Close(); augmentMarks.Close(); shopMarks.Close(); inspector.Close(); selector.Close(); tips.Close(); panel.Close(); }
+    public void Dispose() { generation++; timer.Stop(); shopTimer.Stop(); hoverTimer.Stop(); DisableKeys(); picker?.Close(); foreach (var w in labels) w.Close(); progressMenu.Close(); augmentMarks.Close(); shopMarks.Close(); inspector.Close(); selector.Close(); tips.Close(); panel.Close(); }
 }
 

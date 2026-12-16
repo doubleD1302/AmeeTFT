@@ -82,6 +82,13 @@ sealed partial class OverlayManager
         int size = board ? 39 : 32;
         int itemSize = board ? 14 : 12;
         var area = new Grid { Width = board ? BoardCellWidth : RosterWidth, Height = size + 17, Tag = new HoverTarget(cell) };
+        void Correct(object sender, MouseButtonEventArgs e)
+        {
+            if (locked || sender is not FrameworkElement { Tag: HoverTarget target }) return;
+            e.Handled = true;
+            EditProgress(target);
+        }
+        area.MouseRightButtonUp += Correct;
         // Clip the photo independently so each cost border has a crisp, consistent width.
         var avatar = Icon(uid, size);
         avatar.Height = size + 5;
@@ -93,16 +100,22 @@ sealed partial class OverlayManager
         bool completeUnit = CompletedUnit(cell);
         if (completeUnit) frame.Opacity = .24;
         area.Children.Add(frame);
-        if (triple)
+        int acquired = confirmedStars.GetValueOrDefault(uid);
+        if (triple || acquired > 0)
         {
             var stars = new StackPanel { Orientation = Orientation.Horizontal };
-            for (int k = 0; k < 3; k++) stars.Children.Add(Star());
-            var badge = Tile(stars, Gold, Gold, 4, 1);
+            for (int k = 0; k < (triple ? 3 : acquired); k++)
+            {
+                var star = Star();
+                star.Fill = ColorOf(k < acquired ? Amber : Gold);
+                star.Opacity = k < acquired ? 1 : .55;
+                stars.Children.Add(star);
+            }
+            var badge = Tile(stars, Ink, Ink, 4, 1);
             badge.RenderTransformOrigin = new Point(.5,.5);
             badge.RenderTransform = new SkewTransform(-9, 0);
             badge.VerticalAlignment = VerticalAlignment.Top;
             badge.HorizontalAlignment = HorizontalAlignment.Center;
-            if (completeUnit) badge.Opacity = .28;
             area.Children.Add(badge);
         }
         var gear = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
@@ -111,12 +124,14 @@ sealed partial class OverlayManager
         foreach (var item in cell.GetProperty("items").EnumerateArray().Take(3))
         {
             var id = item.GetString()!;
-            var complete = confirmedItems.TryGetValue(ItemSlot(cell, id, itemSlot), out var actual);
+            var key = ItemSlot(cell, id, itemSlot);
+            var complete = confirmedItems.TryGetValue(key, out var actual);
             var im = Icon(actual ?? id, itemSize);
             im.Clip = new RectangleGeometry(new Rect(0, 0, itemSize, itemSize), 3, 3);
             var slot = Tile(im, Ink, "#6B897E", 4);
             slot.Tag = new HoverTarget(cell, id, itemSlot++);
-            slot.Opacity = complete ? .28 : 1;
+            slot.MouseRightButtonUp += Correct;
+            slot.Opacity = complete ? .28 : observedGear.Contains(key) ? .45 : 1;
             gear.Children.Add(slot);
         }
         area.Children.Add(gear);
@@ -126,6 +141,7 @@ sealed partial class OverlayManager
     void DrawPanel()
     {
         var cells = Current.GetProperty("cells");
+        observedGear = SeenSlots(cells.EnumerateArray());
         var units = cells.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.Object)
             .OrderByDescending(c => c.GetProperty("items").GetArrayLength()).ToArray();
         var desiredWidth = compact ? Math.Max(366, units.Length * RosterWidth + 12) : 460;
@@ -342,12 +358,20 @@ sealed partial class OverlayManager
         else if (items.TryGetProperty(key,out var item))
         {
             row.Children.Add(PreviewIcon(key,item,28));
-            if (Recipe(item) is [var a,var b] && items.TryGetProperty(a,out var left) && items.TryGetProperty(b,out var right))
+            if (!(details.TryGetProperty("available",out var hasItem) && hasItem.GetBoolean()) &&
+                Recipe(item) is [var a,var b] && items.TryGetProperty(a,out var left) && items.TryGetProperty(b,out var right))
             {
                 var parts=new StackPanel { Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center };
-                parts.Children.Add(PreviewIcon(a,left,21));
+                var first=PreviewIcon(a,left,21);
+                var second=PreviewIcon(b,right,21);
+                if (details.TryGetProperty("missing",out var need) && need.GetString() is string part)
+                {
+                    if (part==b) first.Opacity=.45;
+                    else second.Opacity=.45;
+                }
+                parts.Children.Add(first);
                 parts.Children.Add(Center("+",12,Muted));
-                parts.Children.Add(PreviewIcon(b,right,21));
+                parts.Children.Add(second);
                 DockPanel.SetDock(parts,Dock.Right);
                 row.Children.Add(parts);
             }
@@ -356,7 +380,8 @@ sealed partial class OverlayManager
             label.Margin=new Thickness(0);
             info.Children.Add(label);
             var owner=UnitName(hint[3].GetString()!);
-            var recipient=details.GetProperty("transfer").GetString() is string to ? $"{owner}  →  {UnitName(to)}" : $"Ghép cho {owner}";
+            var recipient=details.TryGetProperty("brief",out var brief) ? brief.GetString()! :
+                details.GetProperty("transfer").GetString() is string to ? $"{owner}  →  {UnitName(to)}" : $"Ghép cho {owner}";
             var note=Txt(recipient,12,Muted);
             note.Margin=new Thickness(0);
             info.Children.Add(note);
@@ -524,7 +549,12 @@ sealed partial class OverlayManager
         var content = new StackPanel();
         if (hints.ValueKind == JsonValueKind.Array)
         {
-            foreach (var hint in hints.EnumerateArray()) content.Children.Add(HintRow(hint));
+            foreach (var hint in hints.EnumerateArray())
+            {
+                bool live=following && previewUntil==0 && (useBoard || Current.GetProperty("lv").GetInt32()==lv);
+                var row=live && hint[0].GetString()=="Trang bị" ? LiveGear(hint) : hint;
+                if (row.ValueKind==JsonValueKind.Array) content.Children.Add(HintRow(row));
+            }
         }
         else content.Children.Add(Section(BodyText(summary, zoom ? 16 : 14)));
         if (pinned.GetProperty("notes").GetString() is { Length: > 0 } notes && notes != summary)

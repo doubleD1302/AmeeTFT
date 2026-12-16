@@ -114,6 +114,63 @@ sealed partial class OverlayManager
         finally { scan.Busy = false; }
     }
 
+    // Probe only the name band on the fast timer. Run OCR and fit the card
+    // borders on change, with a periodic retry for missed or occluded labels.
+    readonly System.Windows.Threading.DispatcherTimer shopTimer = new() { Interval = TimeSpan.FromMilliseconds(55) };
+    (int Generation,int Page,int W,int H,ulong Signature,long Retry) lastShop;
+    static int ShopStrip(int h) => Math.Max(30,h*45/1000);
+    static ulong LabelSignature(ReadOnlySpan<byte> pixels,int width,int height)
+    {
+        ulong hash = 14695981039346656037UL;
+        // Ignore the bottom stroke, gold frame and coloured cost background.
+        for (int y=height/4; y<height*4/5; y+=2)
+            for (int p=y*width*4; p<(y+1)*width*4; p+=8)
+                if (pixels[p]>140 && pixels[p+1]>160 && pixels[p+2]>170)
+                    hash = unchecked((hash ^ (uint)p) * 1099511628211UL);
+        return hash;
+    }
+
+    void PollShop()
+    {
+        if (!CanRead || !(Scouting || visible && Ready) || labelMode || augmentTracker.Active ||
+            !GetClientRect(gameWindow,out var rect) || shopScan.Busy) return;
+        int w=rect.R, h=rect.B;
+        if (w<500 || h<300 || w>12000 || h>5000) return;
+        var prior = lastShop;
+        int version=generation, board=page;
+        bool slowRetry = shopNamesOnScreen<5;
+        bool force = shopScan.Next==0 || prior.Generation!=generation || prior.Page!=page ||
+                     prior.W!=w || prior.H!=h || Environment.TickCount64>=prior.Retry;
+        StartScan<(ShopCapture? Image,LevelReader.HudWord[][] Words,ulong Signature)>(shopScan,w,h,45,async (window,ocr) =>
+        {
+            int x=w*12/100, y=h*77/100, width=w*82/100, strip=ShopStrip(h);
+            if (!force)
+            {
+                var band=LevelReader.CaptureVisible(window,x,h-strip,width,strip);
+                if (band==null || LabelSignature(band,width,strip)==prior.Signature) return (null,[],0);
+            }
+            var pixels=LevelReader.CaptureVisible(window,x,y,width,h-y);
+            if (pixels==null) return (null,[],0);
+            var names=pixels[^(strip*width*4)..];
+            ulong signature=LabelSignature(names,width,strip);
+            // Retry the wider region on a static, poorly read, nonstandard HUD.
+            if (force && signature==prior.Signature && slowRetry)
+            {
+                strip=h/10;
+                names=pixels[^(strip*width*4)..];
+            }
+            var words=await ocr.ReadRegionPixels(names,x,h-strip,width,strip,w<=1750 ? 2 : 1);
+            return (new ShopCapture(pixels,x,y,width,h-y),words,signature);
+        }, result =>
+        {
+            if (result.Image==null || !(visible || Scouting) || page!=board || augmentTracker.Active || labelMode) return;
+            long before=Environment.TickCount64;
+            ShowShopMarks(result.Words,result.Image);
+            bool retry=markedSlots.Any(s=>s.Seen<before) || shopNamesOnScreen<5 && prior.Signature!=result.Signature;
+            lastShop=(version,board,w,h,result.Signature,Environment.TickCount64+(retry ? 150 : 620));
+        });
+    }
+
     void PollLevel(int w,int h)
     {
         if (!CanRead || w<500 || h<300 || w>12000 || h>5000) return;
@@ -126,6 +183,7 @@ sealed partial class OverlayManager
         }
         if (visible && carouselOpen && CarouselRound && now - lastCarouselSeen > 45000) ToggleCarousel();
         if (shopMarks.IsVisible && now >= shopMarkUntil) shopMarks.Hide();
+        PollEquipment(w,h);
         if ((Scouting || visible && Multiple) && automatic)
         {
             var region = labelRegion;
@@ -150,21 +208,6 @@ sealed partial class OverlayManager
                     ObserveRoundHud(words, w, h);
                     if (roundReads > 0) roundScan.Next = 0;
                 });
-        }
-        if (Scouting || visible && Ready)
-        {
-            StartScan<(ShopCapture? Image, LevelReader.HudWord[][] Words)>(shopScan, w, h, 340, async (window, ocr) =>
-            {
-                int x = w * 12 / 100, y = h * 77 / 100, width = w * 82 / 100, height = h - y;
-                var pixels = LevelReader.CaptureVisible(window, x, y, width, height);
-                if (pixels == null) return (null, Array.Empty<LevelReader.HudWord[]>());
-                int strip = h / 10;
-                var words = await ocr.ReadRegionPixels(pixels[^(strip*width*4)..], x, h-strip, width, strip, w <= 1750 ? 2 : 1);
-                return (new ShopCapture(pixels, x, y, width, height), words);
-            }, result =>
-            {
-                if ((visible || Scouting) && result.Image != null) ShowShopMarks(result.Words, result.Image);
-            });
         }
         if (!labelMode && augmentVision is { } vision)
         {
@@ -270,7 +313,26 @@ sealed partial class OverlayManager
             }
             var levelWords = await ReadStrip(0,height*65/100,width*36/100,height-height*65/100,2);
             var roundWords = await ReadStrip(width/4,0,width*37/100,height*8/100,width <= 1800 ? 2 : 1);
-            var row = await ReadStrip(width*12/100,height-height/10,width*82/100,height/10,width <= 1750 ? 2 : 1);
+            int fastHeight=ShopStrip(height);
+            async Task<LevelReader.HudWord[][]> ShopRead(int band) =>
+                await ReadStrip(width*12/100,height-band,width*82/100,band,width <= 1750 ? 2 : 1);
+            var row = await ShopRead(fastHeight);
+            var timing = new List<string>();
+            foreach (int band in new[]{height/10,fastHeight})
+            {
+                var times=new List<double>();
+                for (int trial=0; trial<5; trial++)
+                {
+                    var watch=System.Diagnostics.Stopwatch.StartNew();
+                    var resultRow=await ShopRead(band);
+                    times.Add(watch.Elapsed.TotalMilliseconds);
+                    if (!testReader.Unavailable && !FindShopNames(resultRow,ShopNames()).Select(m=>m.Name)
+                        .SequenceEqual(FindShopNames(row,ShopNames()).Select(m=>m.Name)))
+                        throw new Exception("Shop label band lost names");
+                }
+                timing.Add($"Crop and OCR {band}px, median of 5: {times.Order().ElementAt(2):F1}ms");
+            }
+            System.IO.File.WriteAllLines(System.IO.Path.Combine(Program.Root,"shop-latency.txt"),timing);
             var box = LevelReader.AboveXp(levelWords, width, height);
             var level = LevelReader.ReadLabel(levelWords);
             if (level == 0 && !box.IsEmpty)
@@ -279,6 +341,13 @@ sealed partial class OverlayManager
             var shopRow = FindShopNames(row, ShopNames());
             var image=new byte[width*height*4];
             new FormatConvertedBitmap(screenshot,PixelFormats.Bgra32,null,0).CopyPixels(image,width*4,0);
+            var equipment = await Task.Run(()=>itemVision!.Read(image,width,0,height));
+            string equipmentReport = $"Rack {string.Join(",",equipment.Rack)}; worn {string.Join(",",equipment.Worn)}";
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root,"items-hud.txt"),equipmentReport);
+            if (equipment.Rack.Count(s=>s=="DA_Component_NeedlesslyLargeRod")!=2 ||
+                !equipment.Rack.Contains("DA_Component_GiantsBelt") || !equipment.Rack.Contains("DA_Component_NegatronCloak") ||
+                equipment.Rack.Length!=4 || !equipment.Worn.SequenceEqual(["DA_InfinityEdge"]))
+                throw new Exception(equipmentReport);
             if (ReadIcons(augmentVision!,image,width,0,0,width,height,"2-1").Length>0)
                 throw new Exception("Ordinary shop triggered augment icon match");
             if (Scouting)

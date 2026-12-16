@@ -31,8 +31,7 @@ sealed partial class OverlayManager
 
     sealed record CarouselPick(string Take, string Partner, string Result, string Owner, int Weight);
 
-    // Work only from the pinned plan and explicit confirmations. The recommendation
-    // is a shortlist to compare with the ring, not an observation of its contents.
+    // The shortlist uses the last stable rack before the carousel opens.
     (CarouselPick[] Items, J[] Champions) CarouselOptions()
     {
         var items = data.GetProperty("items");
@@ -55,6 +54,7 @@ sealed partial class OverlayManager
                 weights[part[0].GetString()!] = part[1].GetInt32();
 
         var possible = new List<CarouselPick>();
+        var wornTargets = SeenSlots(goals);
         foreach (var cell in goals)
         {
             string owner = UnitId(cell);
@@ -63,11 +63,13 @@ sealed partial class OverlayManager
             {
                 var result = gear.GetString()!;
                 int index = slot++;
-                if (confirmedItems.ContainsKey(ItemSlot(cell, result, index))) continue;
+                var target=ItemSlot(cell,result,index);
+                if (confirmedItems.ContainsKey(target) || wornTargets.Contains(target) || rack.Contains(result)) continue;
                 var item = items.GetProperty(result);
                 var recipe = Recipe(item);
                 if (recipe.Length != 2) continue;
-                int weight = (owner == carry ? 24 : Tank(cell) ? 15 : 9) - index * 2;
+                int weight = (owner == carry ? 24 : Tank(cell) ? 15 : 9) - index * 2 + confirmedStars.GetValueOrDefault(owner)*3;
+                if (heldPart.Length==0 && InRack(rack,recipe[0],recipe[1])) continue;
                 if (fullItems) possible.Add(new(result, "", result, owner, weight));
                 else
                 {
@@ -75,7 +77,8 @@ sealed partial class OverlayManager
                     {
                         var partner = recipe[0] == part ? recipe[1] : recipe[0];
                         if (heldPart.Length > 0 && partner != heldPart) continue;
-                        possible.Add(new(part, partner, result, owner, weight + weights.GetValueOrDefault(part)));
+                        int bonus = heldPart.Length==0 && rack.Contains(partner) ? 40 : 0;
+                        possible.Add(new(part, partner, result, owner, weight + weights.GetValueOrDefault(part) + bonus));
                     }
                 }
             }
@@ -136,7 +139,8 @@ sealed partial class OverlayManager
         if (!fullItems)
         {
             var parts = new StackPanel();
-            parts.Children.Add(Txt(heldPart == "" ? "Chọn mảnh bạn đang có" : $"Đang có {ItemName(heldPart)}  ·  Bấm lại để bỏ", 12, Muted));
+            parts.Children.Add(Txt(heldPart == "" ? rack.Any(s=>s.StartsWith("DA_Component_")) ?
+                "Mảnh trong kho · Chọn để lọc" : "Chọn mảnh bạn đang có" : $"Đang có {ItemName(heldPart)}  ·  Bấm lại để bỏ", 12, Muted));
             var choices = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
             foreach (var entry in items.EnumerateObject().Where(i => i.Value.GetProperty("group").GetString() == "Mảnh trang bị"))
             {
@@ -147,6 +151,7 @@ sealed partial class OverlayManager
                     DrawTips();
                 }, heldPart == key);
                 icon.Padding = new Thickness(2);
+                if (heldPart=="" && rack.Contains(key)) icon.BorderBrush=ColorOf(Gold);
                 icon.Margin = new Thickness(1);
                 choices.Children.Add(icon);
             }

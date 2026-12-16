@@ -5,7 +5,7 @@ using System.Text;
 namespace TftDesk;
 
 // The standalone TFT client keeps the same HWND from the lobby through the end screen.
-// Only consume state transitions. Do not retain game events or write log content to disk.
+// Keep only the current match's progress deltas until the next poll. Never copy log lines.
 sealed class MatchPresence(string? path = null)
 {
     readonly string file = path ?? Path.Combine(Environment.GetFolderPath(
@@ -18,9 +18,11 @@ sealed class MatchPresence(string? path = null)
     public bool InGame { get; private set; }
     public int Match { get; private set; }
     public bool Available { get; private set; }
+    public Dictionary<string,int> UnitUpdates { get; } = new(StringComparer.Ordinal);
 
     public void Refresh(DateTime started)
     {
+        UnitUpdates.Clear();
         try
         {
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -107,8 +109,26 @@ sealed class MatchPresence(string? path = null)
                  line.IndexOf("LogLoad: LoadMap: /Mode_Bootstrap/Bootstrap"u8) >= 0 ||
                  line.IndexOf("LogExit:"u8) >= 0)
             EndMatch();
+        else if (InGame && line.IndexOf("TFT: [Client] TFTAudioEventSubsystem: "u8) >= 0)
+        {
+            // A suppressed voice line still includes the event and actor, in reverse order.
+            int stars = line.IndexOf("[Audio.Event.VO.Unit.StarUp.3Star]"u8) >= 0 ? 3 :
+                line.IndexOf("[Audio.Event.VO.Unit.StarUp.2Star]"u8) >= 0 ? 2 :
+                line.IndexOf("[Audio.Event.VO.Unit.Purchase]"u8) >= 0 ? 1 : 0;
+            int actor = line.IndexOf("Actor[TFTCharacter_"u8);
+            if (stars == 0 || actor < 0) return;
+            var body = line[actor..];
+            int start = body.IndexOf(" {DA_"u8), end = body.IndexOf("}]"u8);
+            if (start < 0 || end < start + 6 || end - start > 100) return;
+            string unit = Encoding.ASCII.GetString(body[(start+2)..end]);
+            UnitUpdates[unit] = Math.Max(stars, UnitUpdates.GetValueOrDefault(unit));
+        }
     }
-    void EndMatch() => pendingTockers = Tockers = InGame = false;
+    void EndMatch()
+    {
+        UnitUpdates.Clear();
+        pendingTockers = Tockers = InGame = false;
+    }
     void Reset()
     {
         EndMatch();

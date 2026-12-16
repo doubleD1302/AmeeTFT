@@ -218,9 +218,9 @@ sealed partial class OverlayManager
             changed = true;
         }
         // A missed OCR sample is common while hovering or buying a neighbour.
-        changed |= markedSlots.RemoveAll(s => now - s.Seen > 1250 || !wanted.Contains(s.Name)) > 0;
+        changed |= markedSlots.RemoveAll(s => now - s.Seen > 220 || !wanted.Contains(s.Name) || CompletedShopName(s.Name)) > 0;
         if (markedSlots.Count == 0) { shopMarks.Hide(); return; }
-        shopMarkUntil = now + 2050;
+        shopMarkUntil = now + 1150;
         if (!changed) return;
         var canvas = new Canvas { Height = capture.Height / dpi, IsHitTestVisible = false };
         foreach (var (_, box, _) in markedSlots)

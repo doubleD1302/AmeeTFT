@@ -37,7 +37,27 @@ sealed partial class OverlayManager
     {
         confirmedStars.Clear();
         confirmedItems.Clear();
+        ClearEquipment();
+        tipLayout = default;
         progressMenu.Hide();
+    }
+
+    void ObserveUnits(Dictionary<string,int> updates)
+    {
+        if (data.ValueKind != JsonValueKind.Object) return;
+        var units = data.GetProperty("units");
+        bool changed = false;
+        foreach (var (id, stars) in updates)
+        {
+            if (!units.TryGetProperty(id,out _) || confirmedStars.GetValueOrDefault(id) >= stars) continue;
+            confirmedStars[id] = stars;
+            changed = true;
+        }
+        if (!changed) return;
+        shopScan.Next = 0;
+        tipLayout = default;
+        if (visible && Ready) DrawPanel();
+        else if (Scouting) { suggestionKey = ""; RefreshSuggestions(); }
     }
 
     IEnumerable<string> EquippableOptions(HoverTarget target)
@@ -56,6 +76,7 @@ sealed partial class OverlayManager
     void RefreshProgress()
     {
         CloseProgress();
+        tipLayout = default;
         shopMarks.Hide();
         shopScan.Next = 0;
         DrawPanel();
@@ -111,15 +132,10 @@ sealed partial class OverlayManager
         return body;
     }
 
-    void EditProgress()
+    void EditProgress(HoverTarget target)
     {
         if (progressMenu.IsVisible) { CloseProgress(); return; }
-        TrackInspector();
-        if (inspected is not { } target || (target.Item != null && target.Slot < 0) || !GetCursorPos(out var cursor))
-        {
-            toast("Rê vào tướng hoặc ô đồ trong bảng rồi bấm Alt + D.");
-            return;
-        }
+        if (locked || !GetCursorPos(out var cursor)) return;
         var cell = target.Cell;
         string id = UnitId(cell);
         var unit = data.GetProperty("units").GetProperty(id);
@@ -147,12 +163,25 @@ sealed partial class OverlayManager
                 var option = Control(content, "Xác nhận đã mang món này", () =>
                 {
                     confirmedItems[slot] = choice;
+                    ignoredGear.Remove(slot);
                     RefreshProgress();
                 }, choice == currentItem);
                 option.Margin = new Thickness(0, 2, 0, 0);
                 body.Children.Add(option);
             }
-            body.Children.Add(ButtonText("Chưa có đồ", "Bỏ xác nhận ô này", () => { confirmedItems.Remove(slot); RefreshProgress(); }));
+            body.Children.Add(ButtonText("Chưa có đồ", "Bỏ xác nhận ô này", () =>
+            {
+                confirmedItems.Remove(slot);
+                if (worn.Contains(item)) ignoredGear.Add(slot);
+                RefreshProgress();
+            }));
+            if (ignoredGear.Contains(slot) || currentItem != null)
+                body.Children.Add(ButtonText("Theo dõi tự động", "Dùng lại nhận diện trên sân", () =>
+                {
+                    confirmedItems.Remove(slot);
+                    ignoredGear.Remove(slot);
+                    RefreshProgress();
+                }));
         }
         else
         {

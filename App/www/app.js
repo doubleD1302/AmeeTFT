@@ -1113,7 +1113,7 @@ document.addEventListener("change", e => {
 function settings() {
   let m = db.meta;
   return (
-    '<div class="half"><div class="card col"><h2>Overlay</h2><p>Đội hình đã ghim tự hiện ở góc trên trái khi vào trận. Bấm Thư viện trên bảng đã ghim để xem, đổi bài hoặc bỏ ghim. Nên chơi ở chế độ cửa sổ không viền.</p><p>Windows OCR đọc vùng cấp ở góc dưới trái khi bảng ghim đang hiện. Nếu chưa khớp, trỏ vào số cấp của bạn trong game và nhấn Alt + L. Đặt lại vị trí để bỏ điểm đã căn.</p><p>Thử Thách Của Gà Máy được nhận diện tự động. Chọn Lộ trình → Gà Máy để xem trước gợi ý PvE.</p>' +
+    '<div class="half"><div class="card col"><h2>Overlay</h2><p>Đội hình đã ghim tự hiện ở góc trên trái khi vào trận. Bấm Thư viện trên bảng đã ghim để xem, đổi bài hoặc bỏ ghim. Nên chơi ở chế độ cửa sổ không viền.</p><p>Windows OCR đọc vùng cấp ở góc dưới trái khi bảng ghim đang hiện. Nếu chưa khớp, trỏ vào số cấp của bạn trong game và nhấn Alt + L. Đặt lại vị trí để bỏ điểm đã căn.</p><p>AmeeTFT tự theo dõi mua tướng, nâng sao và trang bị nhìn thấy trên sân. Nếu cần sửa sau khi bán tướng, nhấn Alt + W để mở khóa rồi bấm chuột phải vào tướng hoặc món đồ.</p><p>Thử Thách Của Gà Máy được nhận diện tự động. Chọn Lộ trình → Gà Máy để xem trước gợi ý PvE.</p>' +
     [
       ["Q", "Ẩn / hiện bảng ghim"],
       ["M", "Thu gọn / mở rộng"],
@@ -1125,7 +1125,6 @@ function settings() {
       ["R", "Thu / mở gợi ý bằng bóng đèn"],
       ["G", "Xem gợi ý đi chợ trong trận thường"],
       ["A", "Hiện / đóng ba nhãn lõi"],
-      ["D", "Xác nhận tiến độ tướng hoặc đồ đang trỏ"],
       ["C", "Căn vị trí khi đang mở nhãn"],
       ["1 · 2 · 3", "Tra cứu ô trái / giữa / phải"],
     ]
@@ -1411,7 +1410,7 @@ document.addEventListener("click", async (e) => {
   if (a === "unpin") return send("unpin");
   if (a === "pin") return pin();
   if (a === "toggle")
-    return show("<h2>Overlay trong trận</h2><p>Bài đã ghim tự mở thu gọn khi vào trận. Dùng <b>Thư viện</b> ở góc trên phải để tham khảo, ghim hoặc đổi bài. Alt + Q ẩn hoặc mở lại bảng.</p><p>Alt + M mở bàn cờ. Đội hình tự đổi theo cấp đọc được. Alt + ← / → xem cấp khác trong 12 giây. Alt + T bật hoặc tắt tự động. Nếu cấp hiển thị sai, trỏ vào số cấp của bạn trong game rồi nhấn Alt + L. Ba sao vàng đánh dấu tướng cần nâng lên 3 sao.</p><p>Gợi ý tự mở khi vào trận và khi nhận ra mốc mới. Dùng mũi tên hoặc Alt + E để xem mốc khác, Alt + R để thu gọn.</p><p>Alt + G mở gợi ý đi chợ theo bài đã ghim. Chọn mảnh đang có để tìm món ghép được. Rê lên trang bị để xem công thức. Sơ đồ mở rộng có hàng tạo tác theo tướng. AmeeTFT đánh dấu tướng thuộc bài khi đọc được tên trong cửa hàng.</p>");
+    return show("<h2>Overlay trong trận</h2><p>Bài đã ghim tự mở thu gọn khi vào trận. Dùng <b>Thư viện</b> ở góc trên phải để tham khảo, ghim hoặc đổi bài. Alt + Q ẩn hoặc mở lại bảng.</p><p>Alt + M mở bàn cờ. Đội hình tự đổi theo cấp đọc được. Alt + ← / → xem cấp khác trong 12 giây. Alt + T bật hoặc tắt tự động. Nếu cấp hiển thị sai, trỏ vào số cấp của bạn trong game rồi nhấn Alt + L. Ba vị trí sao đánh dấu mục tiêu 3 sao. Sao vàng cho biết số sao đã ghi nhận.</p><p>Gợi ý tự mở khi vào trận và khi nhận ra mốc mới. Dùng mũi tên hoặc Alt + E để xem mốc khác, Alt + R để thu gọn.</p><p>Alt + G mở gợi ý đi chợ theo bài đã ghim. Bảng ưu tiên mảnh còn thiếu theo kho vừa nhận diện. Rê lên trang bị để xem công thức. Sơ đồ mở rộng có hàng tạo tác theo tướng. AmeeTFT đánh dấu tướng thuộc bài khi đọc được tên trong cửa hàng.</p>");
   if (a === "labels")
     return show("<h2>Nhãn nâng cấp</h2><p>Trong trận TFT, nhấn <b>Alt + A</b> để bật ba nhãn. Dùng Alt + 1 / 2 / 3 để tra lõi từng ô và Alt + C để căn nhãn.</p>");
   if (["reset", "hide", "source"].includes(a)) {

@@ -8,7 +8,7 @@ Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc 
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
 
-## Overlay 0.17.1
+## Overlay 0.18.0
 
 Danh mục có 361 lõi với hạng S–D. Thư viện và overlay dùng chung quy tắc chọn đội hình trong `App/www/augment-fit.js`. Hạng lấy từ bảng MetaTFT. AmeeTFT tự gợi ý bài dựa trên hiệu ứng lõi, tộc hệ, trang bị và lối chơi.
 
@@ -18,7 +18,9 @@ Khi chưa ghim bài, [bảng gợi ý](HUONG_DAN.md) so sánh các hướng chơ
 
 Trong bảng **Cấp**, số màu vàng đánh dấu mốc hoàn thiện đội hình chính. Khi chọn nâng cấp, hạng và chân dung chủ lực nằm ở mép dưới từng thẻ. Ứng dụng giữ kết quả từng ô qua hai lần đọc hụt liên tiếp.
 
-Rê chuột vào ô trang bị để xem công thức bằng hình ảnh. Nền bán trong suốt ôm sát hàng tướng. Trong trận thường, dùng **Alt + G** để [xem gợi ý đi chợ](HUONG_DAN.md#đi-chợ) theo đội hình đã ghim. Chọn mảnh đang có để so sánh hai hướng ghép. Bảng loại các ô trang bị và mục tiêu nâng sao đã xác nhận bằng **Alt + D**.
+Rê chuột vào ô trang bị để xem công thức bằng hình ảnh. Nền bán trong suốt ôm sát hàng tướng. Trong trận thường, dùng **Alt + G** để [xem gợi ý đi chợ](HUONG_DAN.md#đi-chợ) theo đội hình đã ghim. Bảng ưu tiên mảnh còn thiếu dựa trên kho vừa đọc được. Chọn một mảnh để lọc thủ công.
+
+AmeeTFT tự ghi nhận mua và nâng sao từ sự kiện trong nhật ký TFT. Việc đổi cửa hàng không được tính là mua tướng. Ứng dụng đối chiếu biểu tượng trong kho và dưới thanh máu xanh để cập nhật gợi ý ghép đồ. Hiện chưa xác định chính xác người cầm và có thể bỏ sót khi bán tướng. Xem [cách chỉnh tiến độ](HUONG_DAN.md#tiến-độ-trong-trận).
 
 ## Phòng tập 0.14.0
 
@@ -36,7 +38,7 @@ Cửa sổ phóng to vừa vùng làm việc Windows, chừa thanh tác vụ. Tr
 ## Cấu trúc
 
 - `App/Program.cs` khởi tạo WPF, WebView2, SQLite và Windows OCR. Trang nội bộ chỉ được nạp từ thư mục www. Bộ nhớ cá nhân và dữ liệu cấp ứng dụng được tách riêng.
-- `App/MatchPresence.cs` đọc mốc phiên và nhận diện Thử Thách Của Gà Máy từ TFT.log. `App/www/data/tockers.json` chứa gợi ý PvE dùng chung cho giao diện và overlay. `App/OverlayPanel.cs` dựng thẻ tướng, sao, đồ và bóng đèn.
+- `App/MatchPresence.cs` đọc mốc phiên, chế độ, lượt mua và nâng sao từ TFT.log. `App/ItemVision.cs` đối chiếu ảnh trang bị trên HUD với biểu tượng cục bộ. `App/www/data/tockers.json` chứa gợi ý PvE dùng chung cho giao diện và overlay. `App/OverlayPanel.cs` dựng thẻ tướng, sao, đồ và bóng đèn.
 - `App/OverlayManager.cs` tạo cửa sổ nổi, điều khiển phím tắt, vị trí, khóa chuột và ba nhãn nâng cấp.
 - `App/LevelReader.cs` đọc cấp bằng Windows OCR. `App/OverlayLevel.cs` kiểm tra tín hiệu qua nhiều lần đọc và cập nhật bảng ghim.
 - `tools/flex.py` chuẩn hóa biến thể tướng và trang bị. `App/www/flex.js` chọn cặp thay thế theo đội hình từng cấp.

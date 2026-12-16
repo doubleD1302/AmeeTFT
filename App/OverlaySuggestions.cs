@@ -78,12 +78,13 @@ sealed partial class OverlayManager
             int fit = route.Affinity.GetValueOrDefault(augment);
             if (augment.Length==0 ? route.Hero!=null || route.Conditional || RankPoints(route.Tier)<3 : fit==0) continue;
             int score = RankPoints(route.Tier)*2 + fit*3 + (unlock ? 12 : 0);
+            if (Scouting) score += route.Core.Sum(unit=>confirmedStars.GetValueOrDefault(unit)*(unit==route.Carry ? 4 : 2));
             if (stock.Count==0) { yield return new(route,[],score); continue; }
             var weights = new Dictionary<string,(string Id,int Points)>();
             void Add(string unit,int points)
             {
                 var key = ShopName(UnitName(unit));
-                if (!stock.ContainsKey(key)) return;
+                if (!stock.ContainsKey(key) || confirmedStars.GetValueOrDefault(unit)>=3) return;
                 if (weights.TryGetValue(key,out var old)) points += old.Points;
                 weights[key]=(unit,points);
             }

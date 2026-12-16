@@ -1,6 +1,6 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.17.1 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
+**Bản thử nghiệm 0.18.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
 
 **Khi chưa ghim bài**, bảng **Gợi ý đội hình** ở góc trên trái đưa ra hai hướng chơi. Bảng chỉ hiện trong trận khi bạn đang mở cửa sổ TFT. Bấm **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện.
 
@@ -71,12 +71,12 @@ Gà Máy và trận thường dùng chung thanh tướng, sơ đồ và nút g�
 Mở **Sơ đồ** và bấm số cấp. Bạn có thể đổi biến thể ở menu ngay bên trên. Chọn **Ghim đội hình** để bắt đầu ở cấp đang xem. Bạn có thể thu nhỏ cửa sổ chính. Hãy để ứng dụng chạy trong suốt trận.
 
 - **Alt + Q** mở bảng hoặc đóng hẳn bảng trong trận hiện tại. Khi bạn chuyển tab, bảng đang mở sẽ ẩn và hiện lại nếu quay về cùng trận. Bảng tự mở lại ở trận kế tiếp nếu bài vẫn được ghim.
-- **Alt + M** chuyển giữa bảng tướng thu gọn và sơ đồ vị trí. Ba sao vàng phía trên chân dung đánh dấu mục tiêu cần nâng lên 3 sao theo bài reroll hoặc bản nháp. Biểu tượng ở cạnh dưới là bộ đồ đề xuất.
+- **Alt + M** chuyển giữa bảng tướng thu gọn và sơ đồ vị trí. Ba vị trí sao phía trên chân dung đánh dấu mục tiêu 3 sao. Sao vàng là số sao đã ghi nhận. Biểu tượng ở cạnh dưới là bộ đồ đề xuất.
 - **Tự động** bật mặc định với bài có nhiều sơ đồ. Trong trận thường và Gà Máy, khi TFT đang có tiêu điểm và bảng ghim đang mở, Windows OCR tìm nhãn cấp ở góc dưới trái, sau đó đọc riêng vùng nhãn để cập nhật nhanh hơn. Bảng chuyển sau hai lần đọc trùng nhau, hoặc ba lần nếu tăng nhiều cấp. Khi đã nhận nhầm cấp cao, bảng tự sửa sau năm lần liên tiếp đọc được cùng một cấp thấp hơn. Nếu mất tín hiệu, bảng giữ sơ đồ gần nhất và tìm lại nhãn. Sang trận mới, bảng xóa kết quả nhận diện cũ.
 - **Alt + T** bật hoặc tắt tự động. **Alt + ← / →** xem cấp khác trong 12 giây khi đã nhận diện được cấp. Tắt tự động để giữ cấp đã chọn. Nhấn **Alt + W** để kéo bảng. Rê chuột vào ô đồ ngay cả khi bảng đang khóa để xem mô tả và hai mảnh ghép. Nếu đã chọn món thay thế, thẻ hiển thị công thức của món đang mang. Các món không có công thức chỉ hiện loại và hiệu ứng. Trong **Thiết lập**, bạn có thể tăng độ trong suốt của nền mà vẫn giữ nguyên độ rõ của chữ và biểu tượng.
 - Nếu cấp sai hoặc bảng hiện **Alt + L**, đặt con trỏ vào chính giữa **số cấp của bạn** trong game rồi nhấn **Alt + L**, sau đó di chuột ra. Ứng dụng lưu vị trí tương đối để đọc riêng số cấp. Dùng **Thiết lập → Đặt lại vị trí** để xóa điểm đã căn. OCR có thể đọc sai khi đổi tỉ lệ giao diện hoặc HUD bị che. Nếu thiếu OCR, hãy dùng phím chuyển cấp thủ công.
 - Gợi ý tự mở khi vào trận và khi nhận ra mốc mới. Vòng đọc được trên HUD xác định mốc của lộ trình. Khi đã xác nhận cấp, hình tướng, trang bị và lời hướng dẫn theo sơ đồ cấp đang hiển thị. Trong Gà Máy, cấp đã xác nhận quyết định giai đoạn. Bấm mũi tên để xem trước rồi chọn **Về mốc hiện tại** để tiếp tục theo dõi. **A+** chỉnh cỡ chữ, **×** thu gọn. Rê chuột lên tướng hoặc đồ để xem chi tiết và phương án thay thế. Sơ đồ mở rộng có hàng tạo tác phù hợp theo tướng.
-- 68 bài đều có sơ đồ từ cấp 1 tới 10. 25 bài có thêm sơ đồ cấp 11. Nhãn **MetaTFT** dùng danh sách tướng theo cấp từ nguồn. Nhãn **Gợi ý AmeeTFT** dùng phương án tham khảo khi nguồn thiếu mẫu, cân nhắc giá, tộc hệ và đội hình lân cận. Các món giữ đồ là gợi ý phổ biến của tướng, có thể chưa đủ để ghép ở cấp đó. Bảng không nhận diện trang bị đang cầm trong trận.
+- 68 bài đều có sơ đồ từ cấp 1 tới 10. 25 bài có thêm sơ đồ cấp 11. Nhãn **MetaTFT** dùng danh sách tướng theo cấp từ nguồn. Nhãn **Gợi ý AmeeTFT** dùng phương án tham khảo khi nguồn thiếu mẫu, cân nhắc giá, tộc hệ và đội hình lân cận. Các món giữ đồ là gợi ý phổ biến của tướng, có thể chưa đủ để ghép ở cấp đó.
 - Khi ghim bản nháp đã chỉnh từ giáo án, app thay sơ đồ tương ứng với số tướng của bản nháp và giữ lại các cấp khác của bài gốc. Bản nháp tạo mới hoàn toàn chỉ có một sơ đồ do bạn xếp.
 
 ### Đi chợ
@@ -85,11 +85,13 @@ Bảng đi chợ tự mở trong trận thường khi nhận diện vòng 2-4, 3
 
 - Chọn một mảnh đang giữ để xem mảnh cần lấy, món có thể ghép và người nhận. Ví dụ, nếu đã có Kiếm B.F. trong bài Heartsteel Aphelios, chọn biểu tượng kiếm để tìm Găng Đấu Tập ghép Vô Cực Kiếm. Bấm lại để bỏ lựa chọn.
 - Dùng **Xem đồ ghép** nếu vòng có sẵn trang bị hoàn chỉnh. Từ 5-4, bảng mặc định hiện đồ ghép. Chọn **Xem mảnh** để chuyển lại.
-- So sánh hai lựa chọn với những gì còn trên vòng. Khi cùng món, xem hàng chân dung bên dưới để chọn tướng. Bảng dựa trên bài ghim, mục tiêu nâng sao và tiến độ bạn xác nhận bằng **Alt + D**. Ứng dụng không tự đọc các tướng đang xoay hoặc mảnh trong kho.
+- So sánh hai lựa chọn với những gì còn trên vòng. Khi cùng món, xem hàng chân dung bên dưới để chọn tướng. Bảng ưu tiên mảnh có thể ghép với đồ vừa thấy trong kho và bỏ qua mục tiêu đã hoàn thành. Bạn vẫn cần quan sát tướng và món còn lại trên vòng.
 
-**Tiến độ trong trận**
+### Tiến độ trong trận
 
-- Rê vào tướng hoặc ô đồ trong bảng rồi bấm **Alt + D**. Chọn số sao đang có hoặc món đang mang. App làm mờ tướng khi đủ mục tiêu 2 hoặc 3 sao và làm mờ ô đồ khi xác nhận món chính hoặc món thay thế. Tiến độ đặt lại khi sang trận mới.
+- AmeeTFT tự ghi nhận khi game báo mua tướng hoặc nâng sao. Khi đạt mục tiêu, chân dung mờ đi và khung mua tướng biến mất. Đổi cửa hàng không tăng số sao. Sang trận mới, tiến độ được đặt lại.
+- Khi bảng ghim hiện và cửa hàng đọc được, ứng dụng đối chiếu biểu tượng trong kho bên trái và dưới thanh máu xanh. Sau hai lần đọc trùng nhau, gợi ý ưu tiên món có sẵn, món đủ mảnh hoặc mảnh còn thiếu. Ô đồ mờ với dòng **Đã thấy món này trên sân** chỉ cho biết đội đã có món đó. Ứng dụng chưa xác định được chính xác tướng đang cầm.
+- Nếu vừa bán tướng, game thiếu sự kiện hoặc biểu tượng bị che, số sao và trang bị có thể chưa khớp. Để sửa, nhấn **Alt + W** mở khóa, bấm chuột phải vào chân dung hoặc ô đồ trên bảng ghim rồi chọn giá trị đúng. Nhấn **Alt + W** để khóa lại.
 - Bấm **Cấp** để chọn sơ đồ hoặc bật đọc cấp tự động. Số màu vàng đánh dấu cấp của đội hình chính. Màu xanh ngọc cho biết cấp đang xem. Khi HUD ẩn số cấp, bảng giữ cấp đọc được gần nhất.
 - Trong cửa hàng, tướng còn cần mua được đánh dấu bằng một khung tĩnh có logo AmeeTFT ở góc trên bên phải. Bảng cần đọc được tên và xác định được viền ô. Nếu cửa hàng bị che, dấu có thể xuất hiện muộn hoặc biến mất.
 - Ở mép dưới mỗi thẻ nâng cấp đã nhận diện, AmeeTFT hiện hạng của lõi và một hoặc hai chân dung chủ lực. Nếu bài đang ghim phù hợp, chân dung của bài đó đứng đầu. Lõi tướng chỉ gợi ý bài dùng đúng lõi đó. Với lõi đa dụng, ứng dụng ưu tiên bài mạnh và các tướng đang bán khi chưa ghim.
@@ -110,14 +112,13 @@ Trong ứng dụng, dùng **Ctrl + K** để tìm bài, tướng, trang bị, n�
 | Alt + E | Chuyển mốc lộ trình hoặc giai đoạn Gà Máy |
 | Alt + R | Đóng hoặc mở bóng đèn và mốc cấp nếu có. Với ghi chú cá nhân, có thể đọc thành tiếng nếu có giọng Việt |
 | Alt + G | Mở hoặc đóng gợi ý đi chợ trong trận thường |
-| Alt + D | Xác nhận sao hoặc món đang mang cho tướng |
 | Alt + A | Mở hoặc đóng cả ba nhãn nâng cấp |
 | Alt + 1, 2, 3 | Tra cứu ô trái, giữa, phải khi nhãn đang mở |
 | Alt + C | Căn nhãn đang mở |
 
 **Gán nhãn thủ công khi OCR bỏ sót lõi.** Chọn vòng, nhập một phần tên Việt hoặc Anh, kiểm tra cả hậu tố + hoặc ++ rồi nhấn Enter. Nếu đổi riêng một lõi trong game, mở lại ô tương ứng để xóa nhãn cũ và gán nhãn mới. Esc hủy và để trống ô. Đổi vòng hoặc đóng ba nhãn sẽ xóa lựa chọn. Dùng **Alt + C** khi đang mở nhãn để chỉnh độ cao và khoảng cách. Các nhãn áp dụng cho bài gốc đã ghim. Khi sửa danh sách tướng của bản nháp, các gợi ý vẫn theo giáo án gốc.
 
-Nếu không thấy bảng, chọn chế độ cửa sổ không viền và xem trạng thái trong **Thiết lập**. Bản Windows này đọc cục bộ các mốc vào và thoát trận từ `%LOCALAPPDATA%\TFT\Saved\Logs\TFT.log` của TFTClient. Ứng dụng không sao chép hoặc gửi nội dung nhật ký. Nếu tệp thiếu, chưa ghi nhận vào trận hoặc định dạng thay đổi, overlay sẽ giữ trạng thái tắt. Chưa kiểm tra mọi cấu hình nhiều màn hình hoặc toàn màn hình độc quyền.
+Nếu không thấy bảng, chọn chế độ cửa sổ không viền và xem trạng thái trong **Thiết lập**. Bản Windows này đọc cục bộ các mốc vào trận, thoát trận, mua tướng và nâng sao từ `%LOCALAPPDATA%\TFT\Saved\Logs\TFT.log` của TFTClient. Ứng dụng không sao chép hoặc gửi nội dung nhật ký. Nếu tệp thiếu, chưa ghi nhận vào trận hoặc định dạng thay đổi, overlay sẽ giữ trạng thái tắt. Chưa kiểm tra mọi cấu hình nhiều màn hình hoặc toàn màn hình độc quyền.
 
 ## Huấn luyện
 
@@ -135,7 +136,7 @@ Nếu không thấy bảng, chọn chế độ cửa sổ không viền và xem 
 
 - **Hỏi đáp & lõi** cho phép chọn bài, thử các câu hỏi như “Cần ghép đồ gì?” hoặc “Nên roll ở cấp nào?” và so sánh ba lõi. Bộ phân loại văn bản tiếng Việt chạy cục bộ bằng TF-IDF và k láng giềng gần nhất. Lời giải dựa trên dữ liệu tra cứu và mẫu chuyên môn cho bảy chủ đề. Bản này chưa dùng mô hình ngôn ngữ sinh văn bản.
 - **Sau trận** cho phép mở ảnh PNG, JPEG, WebP hoặc video MP4, WebM có codec được hỗ trợ. Dừng tại khung cần phân tích rồi bấm **Đọc chữ trên ảnh**. Windows OCR thử đọc chữ và điền vòng. Kiểm tra lại rồi nhập vàng, máu, cấp và lõi nếu biết. Phần xem lại chưa nhận diện toàn bộ video hoặc cửa hàng từ ảnh đã lưu.
-- Chọn **Lưu vào nhật ký** để lưu bài tập và phần phân tích. Ảnh hoặc video gốc không được lưu trong cơ sở dữ liệu. Khi tự đồng bộ cấp, ảnh vùng HUD chỉ được xử lý trong bộ nhớ trên máy, không được lưu hoặc gửi đi. Ứng dụng không đọc bộ nhớ game hoặc thao tác thay người chơi.
+- Chọn **Lưu vào nhật ký** để lưu bài tập và phần phân tích. Ảnh hoặc video gốc không được lưu trong cơ sở dữ liệu. Khi nhận diện cấp, cửa hàng, lõi và trang bị, ảnh vùng HUD chỉ được xử lý trong bộ nhớ trên máy, không được lưu hoặc gửi đi. Ứng dụng không đọc bộ nhớ game hoặc thao tác thay người chơi.
 
 ## Nguồn và giới hạn
 

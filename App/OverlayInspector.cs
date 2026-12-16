@@ -259,7 +259,7 @@ sealed partial class OverlayManager
                 .Where(k => k != itemId).Distinct();
             AddItemRow(alternatives, "Món khác", flexible.Take(5));
             if (alternatives.Children.Count > 0) card.Children.Add(Detail(alternatives, 3));
-            if (target.Slot >= 0) card.Children.Add(Detail(Txt("Alt + D   Cập nhật trang bị", 11, Muted), 3));
+            if (target.Slot >= 0) card.Children.Add(Detail(Txt(ItemStatus(target), 11, Muted), 3));
             return FitCard(card);
         }
 
@@ -342,7 +342,8 @@ sealed partial class OverlayManager
         var goal = Txt($"Mục tiêu   {new string('★', RequiredStars(cell))}", 12, Amber, true);
         DockPanel.SetDock(goal, Dock.Right);
         footer.Children.Add(goal);
-        footer.Children.Add(Txt("Alt + D   Cập nhật số sao", 11, Muted));
+        int stars = confirmedStars.GetValueOrDefault(id);
+        footer.Children.Add(Txt(stars > 0 ? $"Đã ghi nhận   {stars}★" : "Chưa ghi nhận tướng", 11, Muted));
         card.Children.Add(Detail(footer, 3));
         return FitCard(card);
     }
