@@ -8,7 +8,7 @@ Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc 
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
 
-## Overlay 0.18.0
+## Overlay 0.19.0
 
 Danh mục có 361 lõi với hạng S–D. Thư viện và overlay dùng chung quy tắc chọn đội hình trong `App/www/augment-fit.js`. Hạng lấy từ bảng MetaTFT. AmeeTFT tự gợi ý bài dựa trên hiệu ứng lõi, tộc hệ, trang bị và lối chơi.
 
@@ -20,7 +20,7 @@ Trong bảng **Cấp**, số màu vàng đánh dấu mốc hoàn thiện đội 
 
 Rê chuột vào ô trang bị để xem công thức bằng hình ảnh. Nền bán trong suốt ôm sát hàng tướng. Trong trận thường, dùng **Alt + G** để [xem gợi ý đi chợ](HUONG_DAN.md#đi-chợ) theo đội hình đã ghim. Bảng ưu tiên mảnh còn thiếu dựa trên kho vừa đọc được. Chọn một mảnh để lọc thủ công.
 
-AmeeTFT tự ghi nhận mua và nâng sao từ sự kiện trong nhật ký TFT. Việc đổi cửa hàng không được tính là mua tướng. Ứng dụng đối chiếu biểu tượng trong kho và dưới thanh máu xanh để cập nhật gợi ý ghép đồ. Hiện chưa xác định chính xác người cầm và có thể bỏ sót khi bán tướng. Xem [cách chỉnh tiến độ](HUONG_DAN.md#tiến-độ-trong-trận).
+AmeeTFT dùng tướng đã ghi nhận, cấp, sao, mốc tộc hệ và trang bị để gợi ý vị trí. Bấm **Đồ** để xem kho và từng nhóm trang bị dưới thanh máu xanh. Tên suy từ lượt mua có dấu **?**. Trỏ vào thanh máu và nhấn **Alt + D** để gán hoặc sửa tên. Nếu đã bán hết một tướng, bấm chuột phải vào chân dung trên sơ đồ gợi ý để loại tướng đó. Xem [cách chỉnh tiến độ](HUONG_DAN.md#tiến-độ-trong-trận).
 
 ## Phòng tập 0.14.0
 

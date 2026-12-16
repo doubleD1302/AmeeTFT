@@ -6,8 +6,8 @@ using System.Windows.Media.Imaging;
 
 namespace TftDesk;
 
-// Compare only the item rack and the three icon positions beneath green health bars.
-// A match tells us the team has the item, not which champion wears it.
+// Preserve each health bar and the order of its own three sockets. Positions
+// are in 1200-high client coordinates, independent of the overlay's DPI.
 sealed class ItemVision(JsonElement catalog)
 {
     const int Grid = 10;
@@ -83,36 +83,60 @@ sealed class ItemVision(JsonElement catalog)
         return best>=.79 && best-next>=.045 ? winner : null;
     }
 
-    internal sealed record Reading(string[] Rack,string[] Worn);
+    internal sealed record Bar(int X, int Y, string[] Gear)
+    {
+        public bool Bench => Y is >= 750 and <= 852;
+        public int Distance(Bar other) => Math.Abs(X-other.X)+Math.Abs(Y-other.Y);
+    }
+    internal sealed record Reading(string[] Rack, Bar[] Bars)
+    {
+        public string[] Worn => Bars.SelectMany(b=>b.Gear).Order().ToArray();
+    }
     internal Reading Read(byte[] pixels,int width,int top,int height)
     {
         int Scale(int px) => (int)Math.Round(px*height/1200.0);
-        List<string> rack=[], worn=[];
+        List<string> rack=[];
+        List<Bar> bars=[];
         for (int i=0; i<10; i++)
         {
             var id=Identify(pixels,width,Scale(31),Scale(315+60*i)-top,Scale(42));
             if (id!=null && !id.Contains("Consumable")) rack.Add(id);
         }
         int stride=width*4, rows=pixels.Length/stride;
-        bool Green(int p) => pixels[p+1]>190 && pixels[p]<50 && pixels[p+2]<50;
-        bool Dark(int p) => pixels[p+1]<55 && pixels[p+2]<45 && pixels[p]<65;
+        bool Green(int p) => pixels[p+1]>175 && pixels[p]<68 && pixels[p+2]<68;
+        bool Dark(int p) => pixels[p+1]<88 && pixels[p+2]<55 && pixels[p]<75;
         int length=Scale(30), bar=Scale(9), budget=24;
-        for (int y=Math.Max(2,Scale(220)-top); y<rows-Scale(44) && budget>0; y++)
+        int Normal(int px) => (int)Math.Round(px*1200.0/height);
+        for (int y=Math.Max(2,Scale(220)-top); y<Math.Min(Scale(860)-top,rows-Scale(44)) && budget>0; y++)
         {
             for (int x=width/9; x<width-Scale(80); x++)
             {
                 int p=y*stride+x*4;
-                if (!Green(p) || Green(p-4) || !Dark(p-stride) || !Dark(p-4) ||
-                    !Dark(p+bar*stride) || !Green(p+length*4) || !Dark(p+length*4-stride)) continue;
+                // Rescaling blends the first green pixel into the dark HUD outline.
+                if (!Green(p) || Green(p-4) || Green(p-stride) ||
+                    !(Dark(p-4)||Dark(p-8)) || !(Dark(p-stride)||Dark(p-2*stride)) ||
+                    !Green(p+(length/2)*4) || !(Green(p+length*4)||Green(p+(length+2)*4)) ||
+                    !(Dark(p+length*4-stride)||Dark(p+length*4-2*stride)) ||
+                    !(Dark(p+bar*stride)||Dark(p+(bar+1)*stride))) continue;
+                int center=Normal(x)+36, health=Normal(y+top);
+                if(bars.Any(b=>Math.Abs(b.X-center)<12 && Math.Abs(b.Y-health)<8))continue;
                 budget--;
+                var gear=new List<string>(3);
                 for (int slot=0; slot<3; slot++)
                 {
-                    string? id=Identify(pixels,width,x+Scale(2+slot*29),y+Scale(26),Scale(27));
-                    if (id!=null) worn.Add(id);
+                    int cx=x+Scale(2+slot*29), cy=y+Scale(26), size=Scale(27);
+                    string? id=Identify(pixels,width,cx,cy,size);
+                    if (id==null && (slot==0 || gear.Count>0))
+                    {
+                        foreach (var (dx,dy) in new[]{(-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)})
+                            if ((id=Identify(pixels,width,cx+dx,cy+dy,size))!=null) break;
+                    }
+                    if (id!=null && !id.Contains("Consumable")) gear.Add(id);
                 }
+                bars.Add(new(center,health,gear.ToArray()));
                 x+=Scale(69);
             }
         }
-        return new(rack.Order().ToArray(),worn.Order().ToArray());
+        return new(rack.Order().ToArray(),bars.ToArray());
     }
 }

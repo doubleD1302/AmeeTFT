@@ -126,7 +126,7 @@ sealed partial class OverlayManager
             var id = item.GetString()!;
             var key = ItemSlot(cell, id, itemSlot);
             var complete = confirmedItems.TryGetValue(key, out var actual);
-            var im = Icon(actual ?? id, itemSize);
+            var im = Icon(actual ?? readGear.GetValueOrDefault(key) ?? id, itemSize);
             im.Clip = new RectangleGeometry(new Rect(0, 0, itemSize, itemSize), 3, 3);
             var slot = Tile(im, Ink, "#6B897E", 4);
             slot.Tag = new HoverTarget(cell, id, itemSlot++);
@@ -141,7 +141,8 @@ sealed partial class OverlayManager
     void DrawPanel()
     {
         var cells = Current.GetProperty("cells");
-        observedGear = SeenSlots(cells.EnumerateArray());
+        readGear = MatchGear(cells.EnumerateArray());
+        observedGear = readGear.Keys.ToHashSet();
         var units = cells.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.Object)
             .OrderByDescending(c => c.GetProperty("items").GetArrayLength()).ToArray();
         var desiredWidth = compact ? Math.Max(366, units.Length * RosterWidth + 12) : 460;
@@ -435,7 +436,7 @@ sealed partial class OverlayManager
         return Section(row, 7);
     }
 
-    (J Pin, J Board, int Step, int Live, int Round, bool Open, bool Large, bool Trial, double Width, double Height) tipLayout;
+    (J Pin, J Board, int Step, int Live, int Round, bool Open, bool Large, bool Trial, double Width, double Height,int Level,bool Preview) tipLayout;
     void EnableTipControls()
     {
         var hwnd = new WindowInteropHelper(tips).EnsureHandle();
@@ -456,7 +457,7 @@ sealed partial class OverlayManager
         double width = reminder ? Math.Min(frame.Width - 16, zoom ? 406 : 314) : 30;
         bool following = step == followedStep;
         bool useBoard = following && (levels.Level > 0 || !automatic || previewUntil > 0);
-        var layout = (pinned, Current, step, useBoard ? 1 : following ? 0 : -1, detectedRound, reminder, zoom, tockers, width, frame.Height);
+        var layout = (pinned, Current, step, useBoard ? 1 : following ? 0 : -1, detectedRound, reminder, zoom, tockers, width, frame.Height,RosterLevel,previewUntil>0);
         if (tipLayout.Equals(layout)) { PositionTips(); return; }
         tipLayout = layout;
         EnableTipControls();
@@ -536,24 +537,51 @@ sealed partial class OverlayManager
             following && detectedRound > 0 ? $"Vòng {detectedRound / 10}-{detectedRound % 10}" :
             hasRoute ? (useBoard ? "Đội hình" : "Mốc " + checkpoint) : checkpoint;
         if (lv > 0) stage += $"  ·  Cấp {lv}";
-        var phase = Txt(stage, zoom ? 14 : 12, Gold, true);
+        bool live=following && previewUntil==0 && !tockers;
+        if(live)
+        {
+            int unknown=field.Visible.Count(t=>t.Unit==null&&t.Gear.Length>0);
+            var gear=GuideButton(gearView?"Sân":unknown>0?"Đồ ?":"Đồ","Kiểm tra đồ trên từng tướng",()=>
+            {
+                gearView=!gearView;
+                tipLayout=default;
+                DrawTips();
+            });
+            gear.Width=43;
+            gear.BorderBrush=ColorOf("#335B5E");gear.BorderThickness=new Thickness(1);
+            DockPanel.SetDock(gear,Dock.Right);
+            header.Children.Add(gear);
+            stage=(detectedRound>0?$"{detectedRound/10}-{detectedRound%10}  ·  ":"")+$"Cấp {RosterLevel}";
+        }
+        var phase = GuideLine(stage, zoom ? 14 : 12, Gold, true);
         phase.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(phase);
         stack.Children.Add(header);
-        if (title.Length > 0)
+        if (!live && title.Length > 0)
         {
             var heading = Txt(title, zoom ? 18 : 16, White, true);
             heading.Margin = new Thickness(13, 0, 10, 7);
             stack.Children.Add(heading);
         }
         var content = new StackPanel();
-        if (hints.ValueKind == JsonValueKind.Array)
+        if(live && gearView)content.Children.Add(EquipmentList());
+        else if(live)
+        {
+            var plan=ArrangeRoster();
+            int count=plan.Places.Keys.Sum(u=>u=="DA_BaronNashor19"?2:1);
+            string headline=plan.Template?"Vị trí theo giáo án":$"{count}/{plan.Level} ô  ·  "+
+                (plan.Traits.Length>0?plan.Traits:"Tướng đã ghi nhận");
+            var heading=GuideLine(headline,zoom?16:13.5,White,true);
+            heading.Margin=new Thickness(12,4,8,2);
+            content.Children.Add(heading);
+            content.Children.Add(PositionCard(plan));
+            content.Children.Add(EquipmentCard(LiveGear(plan),plan));
+        }
+        else if (hints.ValueKind == JsonValueKind.Array)
         {
             foreach (var hint in hints.EnumerateArray())
             {
-                bool live=following && previewUntil==0 && (useBoard || Current.GetProperty("lv").GetInt32()==lv);
-                var row=live && hint[0].GetString()=="Trang bị" ? LiveGear(hint) : hint;
-                if (row.ValueKind==JsonValueKind.Array) content.Children.Add(HintRow(row));
+                if (hint.ValueKind==JsonValueKind.Array) content.Children.Add(HintRow(hint));
             }
         }
         else content.Children.Add(Section(BodyText(summary, zoom ? 16 : 14)));

@@ -58,6 +58,9 @@ sealed partial class OverlayManager
         foreach (var cell in goals)
         {
             string owner = UnitId(cell);
+            var equipped=Equipped(owner);
+            string? attached=equipped.FirstOrDefault(id=>id.StartsWith("DA_Component_"));
+            if(equipped.Length>=3 && (attached==null || fullItems))continue;
             int slot = 0;
             foreach (var gear in cell.GetProperty("items").EnumerateArray())
             {
@@ -69,15 +72,22 @@ sealed partial class OverlayManager
                 var recipe = Recipe(item);
                 if (recipe.Length != 2) continue;
                 int weight = (owner == carry ? 24 : Tank(cell) ? 15 : 9) - index * 2 + confirmedStars.GetValueOrDefault(owner)*3;
-                if (heldPart.Length==0 && InRack(rack,recipe[0],recipe[1])) continue;
+                if(attached!=null)
+                {
+                    if(!recipe.Contains(attached) || fullItems)continue;
+                    var other=recipe[0]==attached?recipe[1]:recipe[0];
+                    if(rack.Contains(other))continue;
+                }
+                else if (heldPart.Length==0 && InRack(rack,recipe[0],recipe[1])) continue;
                 if (fullItems) possible.Add(new(result, "", result, owner, weight));
                 else
                 {
                     foreach (var part in recipe.Distinct())
                     {
                         var partner = recipe[0] == part ? recipe[1] : recipe[0];
+                        if(attached!=null && partner!=attached)continue;
                         if (heldPart.Length > 0 && partner != heldPart) continue;
-                        int bonus = heldPart.Length==0 && rack.Contains(partner) ? 40 : 0;
+                        int bonus = attached==partner ? 50 : heldPart.Length==0 && rack.Contains(partner) ? 40 : 0;
                         possible.Add(new(part, partner, result, owner, weight + weights.GetValueOrDefault(part) + bonus));
                     }
                 }

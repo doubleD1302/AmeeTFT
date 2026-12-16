@@ -1,6 +1,6 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.18.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
+**Bản thử nghiệm 0.19.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
 
 **Khi chưa ghim bài**, bảng **Gợi ý đội hình** ở góc trên trái đưa ra hai hướng chơi. Bảng chỉ hiện trong trận khi bạn đang mở cửa sổ TFT. Bấm **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện.
 
@@ -90,7 +90,10 @@ Bảng đi chợ tự mở trong trận thường khi nhận diện vòng 2-4, 3
 ### Tiến độ trong trận
 
 - AmeeTFT tự ghi nhận khi game báo mua tướng hoặc nâng sao. Khi đạt mục tiêu, chân dung mờ đi và khung mua tướng biến mất. Đổi cửa hàng không tăng số sao. Sang trận mới, tiến độ được đặt lại.
-- Khi bảng ghim hiện và cửa hàng đọc được, ứng dụng đối chiếu biểu tượng trong kho bên trái và dưới thanh máu xanh. Sau hai lần đọc trùng nhau, gợi ý ưu tiên món có sẵn, món đủ mảnh hoặc mảnh còn thiếu. Ô đồ mờ với dòng **Đã thấy món này trên sân** chỉ cho biết đội đã có món đó. Ứng dụng chưa xác định được chính xác tướng đang cầm.
+- Ở mốc hiện tại của trận thường, sơ đồ ưu tiên tướng đã xác định trên sân rồi chọn từ những tướng đã ghi nhận. Amee xét số ô, tầm đánh, vai trò, sao, trang bị và mốc tộc hệ. H1 là hàng trước, C1 là cột ngoài cùng bên trái. **A+** mở phần giải thích. Nếu chưa ghi nhận tướng nào, bảng ghi rõ **Sơ đồ mẫu**.
+- Bấm **Đồ** để xem kho và trang bị trên từng tướng ở sân hoặc hàng chờ. Biểu tượng phải khớp qua hai lần đọc liên tiếp. Tên có dấu **?** được suy ra khi một lần mua khớp với một thanh máu mới trên hàng chờ. Khi thiếu dữ liệu, bấm **Gán tên** hoặc trỏ vào thanh máu xanh và nhấn **Alt + D** khi bảng ghim đang hiện. Có thể gán cả tướng chưa cầm đồ. Chọn **Bỏ liên kết** để gỡ tên khỏi nhóm đồ.
+- Gợi ý ghép đồ xét cả mảnh tướng đang cầm và mảnh trong kho. Ví dụ, nếu Malzahar cầm Gậy Quá Khổ và kho có Găng Đấu Tập, bảng có thể gợi ý Găng Bảo Thạch. Bấm **Sân** để trở về sơ đồ. Chuột phải vào chân dung trên sơ đồ gợi ý để chỉnh sao hoặc chọn **Đã bán hết**.
+- Thanh máu bị che, đổi chỗ nhiều quân cùng lúc hoặc nhiều tướng cầm đồ giống nhau có thể khiến liên kết bị mất hay sai. Kiểm tra lại trong **Đồ** sau khi đổi quân.
 - Nếu vừa bán tướng, game thiếu sự kiện hoặc biểu tượng bị che, số sao và trang bị có thể chưa khớp. Để sửa, nhấn **Alt + W** mở khóa, bấm chuột phải vào chân dung hoặc ô đồ trên bảng ghim rồi chọn giá trị đúng. Nhấn **Alt + W** để khóa lại.
 - Bấm **Cấp** để chọn sơ đồ hoặc bật đọc cấp tự động. Số màu vàng đánh dấu cấp của đội hình chính. Màu xanh ngọc cho biết cấp đang xem. Khi HUD ẩn số cấp, bảng giữ cấp đọc được gần nhất.
 - Trong cửa hàng, tướng còn cần mua được đánh dấu bằng một khung tĩnh có logo AmeeTFT ở góc trên bên phải. Bảng cần đọc được tên và xác định được viền ô. Nếu cửa hàng bị che, dấu có thể xuất hiện muộn hoặc biến mất.

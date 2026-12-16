@@ -84,7 +84,7 @@ sealed partial class OverlayManager : IDisposable
     readonly Window tips = Float(40);
     readonly Window[] labels = [Float(60), Float(60), Float(60)];
     readonly string?[] options = new string?[3];
-    readonly string[] shortcuts = ["Q", "W", "E", "R", "A", "1", "2", "3", "M", "←", "→", "C", "T", "L", "G"];
+    readonly string[] shortcuts = ["Q", "W", "E", "R", "A", "1", "2", "3", "M", "←", "→", "C", "T", "L", "G", "D"];
     readonly HashSet<int> registered = [];
     int keyMode;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -184,6 +184,7 @@ sealed partial class OverlayManager : IDisposable
                 case 12: ToggleTracking(); break;
                 case 13: Calibrate(); break;
                 case 14: ToggleCarousel(); break;
+                case 15: BindWearer(); break;
             }
         }
         Track();
@@ -933,27 +934,31 @@ sealed partial class OverlayManager : IDisposable
                 throw new Exception("Compact advice footprint");
             const string rod="DA_Component_NeedlesslyLargeRod", glove="DA_Component_SparringGloves";
             const string gauntlet="DA_JeweledGauntlet";
-            var itemHint=Current.GetProperty("advice").GetProperty("rows").EnumerateArray().First(h=>h[0].GetString()=="Trang bị");
             ObserveUnits(new() { ["DA_Malzahar19"]=2 });
             var recipe=new ItemVision.Reading([rod,glove],[]);
             ObserveEquipment(recipe);
             if (rack.Length!=0 || InRack([rod],rod,rod) || !InRack([rod,rod],rod,rod))
                 throw new Exception("Unstable rack or repeated component count");
             ObserveEquipment(recipe);
-            var craft=LiveGear(itemHint);
+            var craft=LiveGear();
             if (craft[2].GetString()!=gauntlet || craft[3].GetString()!="DA_Malzahar19" ||
                 !craft[4].GetProperty("brief").GetString()!.Contains("Ghép ngay"))
                 throw new Exception("Craftable carry gear missed: "+craft);
             Snapshot(tips,"live-craft.png");
             var loose=new ItemVision.Reading([gauntlet],[]);
             ObserveEquipment(loose); ObserveEquipment(loose);
-            if (!LiveGear(itemHint)[4].GetProperty("available").GetBoolean())
+            if (!LiveGear()[4].GetProperty("available").GetBoolean())
                 throw new Exception("Suggested crafting an available item");
-            var equipped=new ItemVision.Reading([rod],[gauntlet]);
+            var equipped=new ItemVision.Reading([rod],[new ItemVision.Bar(550,530,[gauntlet])]);
             ObserveEquipment(equipped); ObserveEquipment(equipped);
-            if (LiveGear(itemHint)[2].GetString()==gauntlet || confirmedItems.Count!=0)
+            if (observedGear.Count>0)throw new Exception("Unassigned item was attributed to a champion");
+            field.Assign(field.Visible.Single(),"DA_Malzahar19");
+            RefreshProgress();
+            var nextGear=LiveGear();
+            if (nextGear.ValueKind==JsonValueKind.Array&&nextGear[2].GetString()==gauntlet || confirmedItems.Count!=0)
                 throw new Exception("Repeated equipped item or invented recipient");
             Snapshot(tips,"live-next.png");
+            TestFieldGear();
             ResetProgress();
             DrawPanel();
             zoom=true; DrawTips();

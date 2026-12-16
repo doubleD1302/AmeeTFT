@@ -47,6 +47,7 @@ sealed partial class OverlayManager
         if (data.ValueKind != JsonValueKind.Object) return;
         var units = data.GetProperty("units");
         bool changed = false;
+        field.Purchase(updates.Where(x=>x.Value==1 && units.TryGetProperty(x.Key,out _)).Select(x=>x.Key).ToArray(),Environment.TickCount64);
         foreach (var (id, stars) in updates)
         {
             if (!units.TryGetProperty(id,out _) || confirmedStars.GetValueOrDefault(id) >= stars) continue;
@@ -80,6 +81,18 @@ sealed partial class OverlayManager
         shopMarks.Hide();
         shopScan.Next = 0;
         DrawPanel();
+    }
+
+    void SetUnitStars(string id,int value)
+    {
+        confirmedStars[id]=value;
+        if(value==0)
+        {
+            field.Forget(id);
+            foreach(var key in confirmedItems.Keys.Where(k=>k.Unit==id).ToArray())confirmedItems.Remove(key);
+            ignoredGear.RemoveWhere(k=>k.Unit==id);
+        }
+        RefreshProgress();
     }
 
     void EditLevel()
@@ -172,7 +185,7 @@ sealed partial class OverlayManager
             body.Children.Add(ButtonText("Chưa có đồ", "Bỏ xác nhận ô này", () =>
             {
                 confirmedItems.Remove(slot);
-                if (worn.Contains(item)) ignoredGear.Add(slot);
+                if (field.GearFor(id).Contains(item)) ignoredGear.Add(slot);
                 RefreshProgress();
             }));
             if (ignoredGear.Contains(slot) || currentItem != null)
@@ -191,11 +204,8 @@ sealed partial class OverlayManager
             for (int stars = 0; stars <= RequiredStars(cell); stars++)
             {
                 int value = stars;
-                var option = ButtonText(value == 0 ? "Chưa có" : $"{value}★", "Xác nhận số sao", () =>
-                {
-                    confirmedStars[id] = value;
-                    RefreshProgress();
-                }, value == current);
+                var option = ButtonText(value == 0 ? "Chưa có" : $"{value}★", "Xác nhận số sao",
+                    ()=>SetUnitStars(id,value), value == current);
                 option.Margin = new Thickness(2);
                 options.Children.Add(option);
             }

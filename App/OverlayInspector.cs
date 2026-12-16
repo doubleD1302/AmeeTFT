@@ -228,7 +228,8 @@ sealed partial class OverlayManager
         if (target.Item is { } planned)
         {
             var itemId = target.Slot >= 0 ?
-                confirmedItems.GetValueOrDefault(ItemSlot(cell, planned, target.Slot)) ?? planned : planned;
+                confirmedItems.GetValueOrDefault(ItemSlot(cell, planned, target.Slot)) ??
+                readGear.GetValueOrDefault(ItemSlot(cell, planned, target.Slot)) ?? planned : planned;
             var item = data.GetProperty("items").GetProperty(itemId);
             var heading = new DockPanel { Margin = new Thickness(8, 6, 8, 6) };
             heading.Children.Add(PreviewIcon(itemId, item, 36));
@@ -312,7 +313,8 @@ sealed partial class OverlayManager
             card.Children.Add(Detail(Txt("Mở khóa · " + condition, 13, Amber, true), 6));
 
         var loadout = new StackPanel();
-        AddItemRow(loadout, "Trang bị", cell.GetProperty("items").EnumerateArray().Select(i => i.GetString()!));
+        AddItemRow(loadout, "Đang cầm", Equipped(id));
+        AddItemRow(loadout, "Theo bài", cell.GetProperty("items").EnumerateArray().Select(i => i.GetString()!));
         AddItemRow(loadout, "Tạo tác", GearOptions(cell, "artifacts").Select(v => v.GetProperty("id").GetString()!));
         if (Current.TryGetProperty("swaps", out var swaps))
         {

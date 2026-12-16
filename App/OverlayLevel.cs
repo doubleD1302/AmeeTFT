@@ -96,7 +96,7 @@ sealed partial class OverlayManager
     async void StartScan<T>(Scan scan, int w, int h, int delay, Func<IntPtr, LevelReader, Task<T>> read, Action<T> commit)
     {
         long now = Environment.TickCount64;
-        if (scan.Busy || now < scan.Next || scan.Reader.Unavailable && scan != augmentScan) return;
+        if (scan.Busy || now < scan.Next || scan.Reader.Unavailable && scan != augmentScan && scan != itemScan) return;
         int version = generation;
         var window = gameWindow;
         scan.Busy = true;
@@ -343,7 +343,21 @@ sealed partial class OverlayManager
             new FormatConvertedBitmap(screenshot,PixelFormats.Bgra32,null,0).CopyPixels(image,width*4,0);
             var equipment = await Task.Run(()=>itemVision!.Read(image,width,0,height));
             string equipmentReport = $"Rack {string.Join(",",equipment.Rack)}; worn {string.Join(",",equipment.Worn)}";
-            System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root,"items-hud.txt"),equipmentReport);
+            var itemReports = new List<string>{equipmentReport};
+            foreach(var scale in new[]{1d,.9,.75,.6})
+            {
+                var reduced=new TransformedBitmap(screenshot,new ScaleTransform(scale,scale));
+                int w=reduced.PixelWidth,h=reduced.PixelHeight,top=h/6,cw=w*9/10,ch=h*77/100-top;
+                byte[] crop=new byte[cw*ch*4];
+                new FormatConvertedBitmap(reduced,PixelFormats.Bgra32,null,0).CopyPixels(new Int32Rect(0,top,cw,ch),crop,cw*4,0);
+                var visibleItems=await Task.Run(()=>itemVision!.Read(crop,cw,top,h));
+                itemReports.Add($"{h} · {visibleItems.Rack.Length} rack · {string.Join(" ",visibleItems.Bars.Select(x=>$"{x.X}/{x.Y}={string.Join(",",x.Gear)}"))}");
+                if(!visibleItems.Rack.SequenceEqual(equipment.Rack) ||
+                    !visibleItems.Worn.SequenceEqual(["DA_InfinityEdge"]) ||
+                    visibleItems.Bars.Single(b=>b.Gear.Length>0).Bench)
+                    throw new Exception("Scaled HUD item mismatch: "+itemReports.Last());
+            }
+            System.IO.File.WriteAllLines(System.IO.Path.Combine(Program.Root,"items-hud.txt"),itemReports);
             if (equipment.Rack.Count(s=>s=="DA_Component_NeedlesslyLargeRod")!=2 ||
                 !equipment.Rack.Contains("DA_Component_GiantsBelt") || !equipment.Rack.Contains("DA_Component_NegatronCloak") ||
                 equipment.Rack.Length!=4 || !equipment.Worn.SequenceEqual(["DA_InfinityEdge"]))
