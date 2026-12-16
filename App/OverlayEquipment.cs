@@ -58,6 +58,7 @@ sealed partial class OverlayManager
         ignoredGear.RemoveWhere(slot=>!field.GearFor(slot.Unit).Contains(slot.Target));
         tipLayout=default;
         if(visible && Ready)DrawPanel();
+        else if(Scouting){suggestionKey="";RefreshSuggestions();}
     }
 
     string[] Equipped(string id)
@@ -132,12 +133,14 @@ sealed partial class OverlayManager
     {
         var at=hit.Position;
         var body=new StackPanel();
-        body.Children.Add(Txt(at.Bench?"Hàng chờ · Ai cầm đồ?":"Trên sân · Ai cầm đồ?",14,Gold,true));
+        body.Children.Add(Txt(at.Bench?"Hàng chờ · Chọn tướng":"Trên sân · Chọn tướng",14,Gold,true));
         if(hit.Gear.Length>0)AddItemRow(body,"Đã đọc",hit.Gear);
         else body.Children.Add(Txt("Chưa thấy biểu tượng đồ.",12,Secondary));
         var units=data.GetProperty("units");
+        var preferred=Scouting?suggestions.SelectMany(s=>s.Units.Select(u=>u.Id)):
+            Current.GetProperty("cells").EnumerateArray().Where(c=>c.ValueKind==JsonValueKind.Object).Select(UnitId);
         var names=confirmedStars.Where(x=>x.Value>0).Select(x=>x.Key)
-            .Concat(Current.GetProperty("cells").EnumerateArray().Where(c=>c.ValueKind==JsonValueKind.Object).Select(UnitId))
+            .Concat(preferred)
             .Concat(units.EnumerateObject().Select(p=>p.Name).OrderBy(UnitName)).Distinct().ToArray();
         var choices=new WrapPanel();
         void Pick(string? unit)

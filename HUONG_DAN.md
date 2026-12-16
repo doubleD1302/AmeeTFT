@@ -1,12 +1,15 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.19.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
+**Bản thử nghiệm 0.20.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
 
-**Khi chưa ghim bài**, bảng **Gợi ý đội hình** ở góc trên trái đưa ra hai hướng chơi. Bảng chỉ hiện trong trận khi bạn đang mở cửa sổ TFT. Bấm **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện.
+**Khi chưa ghim bài**, bảng **Gợi ý đội hình** bắt đầu với hai hướng chơi từ tier B trở lên. Khi có thêm hướng phù hợp, thẻ mới được thêm bên dưới. Các thẻ cũ giữ nguyên thứ tự khi bạn mua tướng, đổi shop, lên cấp hoặc chọn lõi. Cuộn để xem các thẻ còn lại. Bấm **Ưu tiên** để đến bài được đề xuất, **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện. Danh sách kết thúc khi bạn ghim bài hoặc kết thúc trận.
 
-- Khi đọc được cửa hàng, AmeeTFT đối chiếu tướng đang bán với đội hình chính và sơ đồ ở cấp hiện tại. Dòng **Bắt** và khung trong cửa hàng đánh dấu các lựa chọn phù hợp. Ứng dụng không tự mua tướng hay suy đoán tướng bạn đang sở hữu.
+- **% khả thi** đo mức khớp với giáo án. Điểm gồm 70% khung ở cấp hiện tại và 30% đội hình hoàn chỉnh. Khi chưa đọc được cấp, bảng chỉ dùng đội hình hoàn chỉnh. Dấu **—** nghĩa là chưa có dữ liệu. Điểm này không dự báo tỷ lệ thắng hay xác suất roll ra tướng.
+- Trong mỗi khung, chủ lực có trọng số gấp đôi. Từng tướng được tính một lần theo nguồn tốt nhất. Trên sân được 100 điểm, hàng chờ 90, đã mua nhưng chưa rõ vị trí 75, đang bán trong shop 40, chưa thấy 0. Tướng đã có nhưng chưa đủ sao theo mục tiêu bị trừ 10 điểm ở 1 sao hoặc 5 điểm ở 2 sao. Hạng bài và lõi có thể thay đổi thứ tự ưu tiên nhưng không cộng vào phần trăm.
+- Dòng **Sân · Chờ · Shop** đếm tướng khớp với một trong hai khung. Rê lên thẻ để xem từng tên, tướng còn thiếu và điểm của hai khung. Khi chọn lõi, điểm dùng shop gần nhất và tạm ngưng gợi ý mua. Bảng có thể đánh dấu tối đa ba tướng nên mua trong shop.
+- Trỏ vào thanh máu xanh và nhấn **Alt + D** để gán hoặc sửa tên ngay cả trước khi ghim. **Quân** cho phép sửa số sao và báo **Đã bán** khi bán hết một tướng. Nhật ký mua có thể còn tướng đã bán. Dấu **?** cho biết vị trí suy từ lượt mua.
 - Khi chọn nâng cấp, dòng **Ưu tiên** đề xuất một lõi theo hạng và độ phù hợp với các hướng chơi. Viền vàng ở đáy thẻ đánh dấu lựa chọn này. Nếu tên khó đọc, ứng dụng đối chiếu biểu tượng với ảnh có sẵn. Các biến thể trùng ảnh có thể cần thêm tên hoặc mốc vòng để phân biệt.
-- Bấm tên bài để xem trước hoặc **Ghim** để theo dõi. Khi đã ghim, bảng tướng tự mở ở đầu trận. Bỏ ghim để trở lại gợi ý.
+- Bấm vào thẻ để xem trước hoặc **Ghim** để theo dõi. Khi đã ghim, bảng tướng tự mở ở đầu trận. Bỏ ghim để trở lại gợi ý.
 - Để thử hướng khác mà vẫn giữ bài đã ghim, nhấn **Alt + Q** để ẩn bảng tướng, rồi chọn **Gợi ý bài**. Bấm **Bài ghim** hoặc nhấn **Alt + Q** lần nữa để quay lại.
 - Thẻ lộ trình hiển thị mục tiêu, công thức ghép đồ và vị trí hai tướng. **A+** mở hướng dẫn đầy đủ, **A−** trở về bản gọn. Dùng hai mũi tên ở đầu thẻ để xem mốc khác rồi bấm số mốc màu vàng để quay lại mốc hiện tại.
 

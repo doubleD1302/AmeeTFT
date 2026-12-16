@@ -22,13 +22,14 @@ sealed class FieldTracker
     string? bought;
     int previousCount;
     Track? candidate;
+    Track? freshBench;
 
     public void Clear()
     {
         tracks.Clear();
         initialized=false;
         bought=null;
-        candidate=null;
+        candidate=freshBench=null;
         last=deadline=0;
     }
 
@@ -36,10 +37,14 @@ sealed class FieldTracker
     {
         if(!initialized || now-last>1700 || units.Length==0) return;
         // Never attach a batch of log events (including a replay on startup).
-        bool clean=now>deadline && units.Length==1 && tracks.All(t=>t.Visible);
+        // The HUD can precede its purchase event by one scan. Only accept a
+        // single new bench bar added to an already stable set of observations.
+        bool early=freshBench is {Frames:1,Verified:false} && now-last<=520;
+        bool clean=now>deadline && units.Length==1 && tracks.All(t=>t.Visible || early && t==freshBench);
         bought=clean?units[0]:null;
-        previousCount=tracks.Count;
-        candidate=null;
+        previousCount=tracks.Count-(early?1:0);
+        candidate=early?freshBench:null;
+        freshBench=null;
         deadline=now+2400;
     }
 
@@ -126,10 +131,12 @@ sealed class FieldTracker
             if(t.Visible)changed=true;
             if(++t.Missing>=3 || t.Frames<2){tracks.Remove(t);changed|=t.Frames>=2;}
         }
+        freshBench=null;
         foreach(var bar in fresh)
         {
             var t=new Track(bar);
             tracks.Add(t);
+            if(initialized && fresh.Count==1 && remaining.Count==0 && bar.Bench && bought==null)freshBench=t;
             if(bought!=null && now<=deadline && fresh.Count==1 && remaining.Count==0 &&
                bars.Length==previousCount+1 && bar.Bench && candidate==null) candidate=t;
             else bought=null;

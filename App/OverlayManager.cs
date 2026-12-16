@@ -141,7 +141,7 @@ sealed partial class OverlayManager : IDisposable
         for (int i = 0; i < shortcuts.Length; i++)
         {
             if (i == 14 && tockers) continue;
-            if (i is >= 5 and <= 7 or 11 ? !labelMode : i is not (0 or 4) && !visible) continue;
+            if (i is >= 5 and <= 7 or 11 ? !labelMode : i is not (0 or 4) && !visible && !(i==15&&Scouting)) continue;
             uint key = i switch { 9 => 0x25, 10 => 0x27, _ => shortcuts[i][0] };
             if (RegisterHotKey(main, 210 + i, 0x4001, key)) registered.Add(i);
             else failures.Add("Alt + " + shortcuts[i]);
@@ -171,6 +171,7 @@ sealed partial class OverlayManager : IDisposable
         else if (i == 4) Labels(null);
         else if (i == 11) Align();
         else if (i is >= 5 and <= 7 && labelMode) Pick(i - 5);
+        else if (i==15 && Scouting && !menuOpen && !labelMode) BindWearer();
         else if (visible)
         {
             switch (i)
@@ -252,7 +253,8 @@ sealed partial class OverlayManager : IDisposable
         foreach (var entry in collection.EnumerateArray())
             library[entry.GetProperty("comp").GetString()!] = entry;
         BuildRoutes();
-        ClearSuggestions();
+        if(!InMatch || Ready)ClearSuggestions();
+        else suggestionKey="";
         var saved = store.Read("pinnedBoard");
         var state = store.Read("panelView");
         if (saved.TryGetProperty("boards", out var rows) && rows.GetArrayLength() > 0 &&
@@ -460,7 +462,7 @@ sealed partial class OverlayManager : IDisposable
         }
         UpdatePresence(focused, presence.InGame, presence.Match, presence.Tockers);
         if (focused && InMatch && presence.UnitUpdates.Count > 0) ObserveUnits(presence.UnitUpdates);
-        int desired = !active ? 0 : 1 | (visible ? 2 : 0) | (labelMode ? 4 : 0) | (tockers ? 8 : 0);
+        int desired = !active ? 0 : 1 | (visible ? 2 : 0) | (labelMode ? 4 : 0) | (tockers ? 8 : 0) | (Scouting ? 16 : 0);
         if (desired != keyMode && main != IntPtr.Zero)
         {
             DisableKeys();
@@ -692,6 +694,8 @@ sealed partial class OverlayManager : IDisposable
         ObserveUnits(new() { ["DA_Kayn19"] = 1 });
         if (confirmedStars["DA_Kayn19"] != 3) throw new Exception("Star upgrade lost on secondary merge");
         ResetProgress();
+        ClearSuggestions();
+        DrawSelector();
         Snapshot(selector, "launch.png");
         TestSuggestions();
         ToggleSelector();
@@ -702,7 +706,7 @@ sealed partial class OverlayManager : IDisposable
         DrawSelector();
         Snapshot(selector,"flex.png");
         ChooseComp(previewId,3);
-        if (!visible || menuOpen || page != 3) throw new Exception("Pin from preview");
+        if (!visible || menuOpen || page != 3 || watchList.Count!=0 || suggestions.Length!=0) throw new Exception("Pin from preview");
         progressMenu.Content = Tile(LevelChooser(), "#F2141D22", "#51716A", 9, 8);
         Snapshot(progressMenu, "levels.png");
         ChooseComp(library.Keys.Skip(1).First());

@@ -47,7 +47,14 @@ sealed partial class OverlayManager
         if (data.ValueKind != JsonValueKind.Object) return;
         var units = data.GetProperty("units");
         bool changed = false;
-        field.Purchase(updates.Where(x=>x.Value==1 && units.TryGetProperty(x.Key,out _)).Select(x=>x.Key).ToArray(),Environment.TickCount64);
+        var purchases=updates.Where(x=>x.Value==1 && units.TryGetProperty(x.Key,out _)).Select(x=>x.Key).ToArray();
+        field.Purchase(purchases,Environment.TickCount64);
+        if(Scouting && purchases.Length>0)
+        {
+            var remaining=offers.ToList();
+            foreach(var id in purchases)changed|=remaining.Remove(ShopKey(id));
+            offers=remaining.ToArray();
+        }
         foreach (var (id, stars) in updates)
         {
             if (!units.TryGetProperty(id,out _) || confirmedStars.GetValueOrDefault(id) >= stars) continue;
@@ -80,7 +87,8 @@ sealed partial class OverlayManager
         tipLayout = default;
         shopMarks.Hide();
         shopScan.Next = 0;
-        DrawPanel();
+        if(Scouting){suggestionKey="";RefreshSuggestions();}
+        else if(Ready)DrawPanel();
     }
 
     void SetUnitStars(string id,int value)

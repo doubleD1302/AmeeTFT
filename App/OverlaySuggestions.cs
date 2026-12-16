@@ -10,10 +10,9 @@ sealed partial class OverlayManager
     // Shop offers are opportunities, never evidence that the player bought a unit.
     sealed record Route(string Id, string Name, string Tier, string Carry, string? Hero,
         bool Conditional, string Style, string[] Core, Dictionary<int,string[]> Boards,
-        Dictionary<string,int> Affinity);
+        Dictionary<string,int> Affinity,HashSet<string> Triples);
     sealed record Suggestion(Route Route, string[] Buys, int Score);
     Route[] routes = [];
-    Suggestion[] suggestions = [];
     string[] offers = [];
     readonly HashSet<string> suggestedBuys = [];
     string suggestionKey = "", preferredAugment = "";
@@ -35,6 +34,7 @@ sealed partial class OverlayManager
 
     void BuildRoutes()
     {
+        shopKeys.Clear();
         routes = data.GetProperty("comps").EnumerateArray().Where(c=>library.ContainsKey(c.GetProperty("id").GetString()!)).Select(c =>
         {
             string id = c.GetProperty("id").GetString()!, style = c.GetProperty("style").GetString()!;
@@ -45,7 +45,8 @@ sealed partial class OverlayManager
             var affinity = guide.GetProperty("affinity").EnumerateObject().ToDictionary(a=>a.Name,a=>a.Value.GetInt32());
             return new Route(id,c.GetProperty("n").GetString()!,c.GetProperty("tier").GetString()!,
                 guide.TryGetProperty("carry",out var carry) ? carry.GetString()! : core[0],
-                c.GetProperty("hero").GetString(),c.GetProperty("situational").GetBoolean(),style,core,boards,affinity);
+                c.GetProperty("hero").GetString(),c.GetProperty("situational").GetBoolean(),style,core,boards,affinity,
+                guide.GetProperty("targets").EnumerateArray().Select(t=>t.GetString()!).ToHashSet());
         }).ToArray();
     }
 
@@ -53,6 +54,9 @@ sealed partial class OverlayManager
     {
         offers = [];
         suggestions = [];
+        watchList.Clear();
+        bestRoute="";
+        scoutingOffset=0;
         emptyShops = 0;
         suggestedBuys.Clear();
         suggestionKey = preferredAugment = "";
@@ -127,11 +131,13 @@ sealed partial class OverlayManager
             !suggestedBuys.IsSubsetOf(offers) || suggestions.Any(s=>s.Route.Conditional))
             throw new Exception("Shop advice before pinning");
         Snapshot(selector,"scouting.png");
+        TestWatchList();
         var previous=offers;
         ObserveOffers(["ashe","ashe","annie"]);
         if (!suggestedBuys.Contains("ashe") || !suggestedBuys.IsSubsetOf(offers))
             throw new Exception("Shop refresh kept stale suggestions");
         ObserveOffers(previous);
+        var savedRoutes=watchList.ToArray();
         var hits = new AugmentHit[] { new(0,"DA_IonicSpark19_ForeverBurningBrighter",480,608),
             new(1,"DA_SeraphimsStaff",960,608), new(2,"DA_GoldDestiny",1440,608) };
         augmentTracker.Observe(hits,1920);
@@ -142,9 +148,11 @@ sealed partial class OverlayManager
         Snapshot(selector,"scouting-augs.png");
         ResetAugmentHud();
         if (preferredAugment.Length!=0 || suggestedBuys.Count==0) throw new Exception("Lost shop after augments");
+        if(!savedRoutes.SequenceEqual(watchList.Take(savedRoutes.Length)))throw new Exception("Augments replaced tracked suggestions");
         ResetTracking();
         ResetHud();
         DrawSelector();
+        if(suggestions.Length!=2 || suggestions.Any(s=>s.Percent!=0))throw new Exception("Suggestions crossed game boundary");
     }
 
     Border SuggestionPanel()
@@ -155,13 +163,9 @@ sealed partial class OverlayManager
         {
             suggestionKey = key;
             preferredAugment = BestAugment(choices) ?? "";
-            suggestions = RankedAugmentRoutes(preferredAugment).ToArray();
-            suggestedBuys.Clear();
-            if (preferredAugment.Length==0)
-                foreach (var unit in suggestions.SelectMany(s=>s.Buys).Select(id=>ShopName(UnitName(id))).Distinct().Take(3))
-                    suggestedBuys.Add(unit);
+            UpdateWatchList();
         }
-        selector.Width = suggestionsFolded ? 150 : 292;
+        selector.Width = suggestionsFolded ? 155 : 348;
         var column = new StackPanel();
         var header = new DockPanel();
         var fold = ButtonText(suggestionsFolded ? "+" : "−","Thu gọn hoặc mở gợi ý",()=>{suggestionsFolded=!suggestionsFolded; DrawSelector();});
@@ -200,35 +204,8 @@ sealed partial class OverlayManager
                 line.Children.Add(choice);
                 column.Children.Add(line);
             }
-            foreach (var pick in suggestions)
-            {
-                var route = pick.Route;
-                var row = new DockPanel { Margin=new Thickness(0,6,0,0) };
-                var pin = ButtonText("Ghim","Theo dõi "+route.Name,()=>ChooseComp(route.Id));
-                pin.Width=53;
-                pin.VerticalAlignment=VerticalAlignment.Center;
-                DockPanel.SetDock(pin,Dock.Right);
-                row.Children.Add(pin);
-                var tier = Tag(route.Tier,19);
-                tier.Margin=new Thickness(0,0,4,0);
-                row.Children.Add(tier);
-                row.Children.Add(PreviewIcon(route.Carry,data.GetProperty("units").GetProperty(route.Carry),29));
-                var text=new StackPanel { Margin=new Thickness(4,0,3,0) };
-                var name = ShortText(route.Name,12.5,White,true);
-                name.ToolTip=route.Name;
-                text.Children.Add(name);
-                var names=pick.Buys.Select(UnitName).Where(n=>suggestedBuys.Contains(ShopName(n))).Distinct().ToArray();
-                string detail = names.Length>0 ? "Bắt "+string.Join(", ",names) :
-                    route.Style.Replace("lvl ","Reroll cấp ").Replace("Fast ","Lên cấp ");
-                var note=ShortText(detail,11.5,names.Length>0 ? Amber : Muted);
-                note.ToolTip=detail;
-                text.Children.Add(note);
-                text.Cursor=System.Windows.Input.Cursors.Hand;
-                text.MouseLeftButtonDown+=(_,e)=>{e.Handled=true;menuOpen=true;ResetAugmentHud();PreviewComp(route.Id);};
-                row.Children.Add(text);
-                column.Children.Add(row);
-            }
+            AddWatchCards(column);
         }
-        return Tile(column,"#EC101923","#405363",9,8);
+        return Tile(column,"#F5101923","#405363",9,8);
     }
 }

@@ -44,7 +44,8 @@ sealed partial class OverlayManager
     {
         if (Scouting && !menuOpen)
         {
-            selector.Left = frame.Left + 10;
+            // Keep the vertical item rack in view even with a long watch list.
+            selector.Left = frame.Left + Math.Max(10,Math.Ceiling(frame.Height*0.055));
             selector.Top = frame.Top + 10;
             return;
         }
