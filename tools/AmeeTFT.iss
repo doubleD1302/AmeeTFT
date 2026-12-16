@@ -107,6 +107,27 @@ UninstalledAll=Đã gỡ %1. Dữ liệu cá nhân vẫn được giữ lại.
 UninstalledMost=Đã gỡ %1 nhưng một số tệp vẫn đang được sử dụng.
 
 [Code]
+function OpenProcess(Access: LongWord; Inherit: Boolean; PID: LongWord): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Timeout: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function InitializeSetup(): Boolean;
+var
+  PID: Integer;
+  Parent: THandle;
+begin
+  Result := True;
+  PID := StrToIntDef(ExpandConstant('{param:WAITPID|0}'), 0);
+  if PID <= 0 then Exit;
+  Parent := OpenProcess($00100000, False, PID);
+  if Parent = 0 then Exit;
+  Result := WaitForSingleObject(Parent, 30000) = 0;
+  CloseHandle(Parent);
+end;
+
 function HasRuntime(Root: Integer): Boolean;
 var
   Version: String;

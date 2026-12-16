@@ -6,11 +6,12 @@ export function createCommands(actions, entries, shortcuts, searchPage) {
   const input = dialog.querySelector("#commandInput");
   const list = dialog.querySelector("#commandResults");
   const empty = dialog.querySelector("#commandEmpty");
-  const index = [...actions, ...entries].map(entry => ({
+  const build = entries => [...actions, ...entries].map(entry => ({
     ...entry,
     title: normalize(entry.label),
     search: normalize([entry.label, entry.type, entry.alias ?? ""].join(" ")),
   }));
+  let index = build(entries);
   let results = [];
   let active = 0;
 
@@ -106,5 +107,5 @@ export function createCommands(actions, entries, shortcuts, searchPage) {
       shortcuts.get(key)();
     }
   });
-  return { open };
+  return { open, replace(entries) { index = build(entries); } };
 }

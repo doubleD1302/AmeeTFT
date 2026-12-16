@@ -2,11 +2,18 @@
 
 AmeeTFT là ứng dụng Windows tiếng Việt giúp người chơi Đấu Trường Chân Lý tìm đội hình, so sánh biến thể, xếp bàn và ghim hướng dẫn trong trận.
 
-**[Tải AmeeTFT 0.12.0 cho Windows x64](https://github.com/doubleD1302/AmeeTFT/releases/download/v0.12.0/AmeeTFT-Setup-0.12.0-win-x64.exe)** · [Ghi chú phát hành](https://github.com/doubleD1302/AmeeTFT/releases/tag/v0.12.0) · [Hướng dẫn sử dụng](HUONG_DAN.md) · [Kế hoạch](KE_HOACH_TFT_OVERLAY.md)
+**[Tải AmeeTFT 0.13.0 cho Windows x64](https://github.com/doubleD1302/AmeeTFT/releases/download/v0.13.0/AmeeTFT-Setup-0.13.0-win-x64.exe)** · [Ghi chú phát hành](https://github.com/doubleD1302/AmeeTFT/releases/tag/v0.13.0) · [Hướng dẫn sử dụng](HUONG_DAN.md) · [Kế hoạch](KE_HOACH_TFT_OVERLAY.md)
 
 Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc menu Start khi cài đặt. Nếu máy chưa có WebView2, hãy kết nối Internet để tải thành phần này từ Microsoft.
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
+
+## Đồng bộ
+
+Cửa sổ phóng to vừa vùng làm việc Windows, chừa thanh tác vụ. Trong **Thiết lập**, hai công tắc cho phép tự cập nhật giáo án và ứng dụng khi mở hoặc sau mỗi 3 giờ. Nút **Đồng bộ ngay** kiểm tra cả hai. Người đang dùng 0.12.0 cần cài bản mới một lần.
+
+- [GitHub Actions](https://github.com/doubleD1302/AmeeTFT/actions/workflows/catalog.yml) chạy theo lịch 3 giờ, kiểm tra dữ liệu rồi xuất bản trên [nhánh catalog](https://github.com/doubleD1302/AmeeTFT/tree/catalog). Ứng dụng so khớp SHA-256, bản vá, phiên bản dữ liệu, tài nguyên và thời điểm trước khi thay bộ đệm. Khi nguồn bị lỗi, máy vẫn dùng giáo án đã có.
+- Bản cài Windows tải bộ cài x64 từ GitHub Releases, kiểm tra phiên bản và SHA-256 rồi cài khi người dùng đóng ứng dụng ngoài trận. Bản chạy trực tiếp cần bấm cài trong Thiết lập. Khi phát hành, dùng thẻ `vX.Y.Z` và tệp `AmeeTFT-Setup-X.Y.Z-win-x64.exe`. Chạy `dotnet run --project Tests/Updates` để kiểm tra trình cập nhật.
 
 ## Cấu trúc
 

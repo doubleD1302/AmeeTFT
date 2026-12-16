@@ -16,6 +16,14 @@
   font:500 14px/1.45 Barlow,"Segoe UI",sans-serif;
 }
 body {grid-template-columns:clamp(196px,15vw,236px) minmax(0,1fr);background:var(--bg)}
+#updates:empty {display:none}
+#update-panel .update-row {display:grid;gap:4px;border-top:1px solid var(--line);padding-top:12px}
+#update-panel label {cursor:pointer}
+#update-panel input[role=switch] {appearance:none;width:36px;height:20px;min-width:36px;padding:3px;border:0;border-radius:12px;background:#49546b;cursor:pointer}
+#update-panel input[role=switch]::before {content:"";display:block;background:var(--ink);width:14px;height:14px;border-radius:50%}
+#update-panel input[role=switch]:checked {background:var(--accent)}
+#update-panel input[role=switch]:checked::before {transform:translateX(16px);background:var(--bg)}
+#update-panel button:disabled {opacity:.65;cursor:progress}
 body > main {min-width:0}
 button,input,select,textarea {background:var(--surface);border:1px solid var(--line);border-radius:8px}
 button {transition:background-color .13s,border-color .13s,color .13s}

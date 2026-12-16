@@ -31,7 +31,19 @@ static class Program
         if (!first) { if (!smoke) MessageBox.Show("Ứng dụng đang chạy. Hãy mở lại từ thanh tác vụ.", Name); return 1; }
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         app.DispatcherUnhandledException += (_, e) => { Log(e.Exception); if (!smoke) MessageBox.Show(e.Exception.Message, Name); e.Handled = true; app.Shutdown(2); };
-        try { SQLitePCL.Batteries_V2.Init(); return app.Run(new Shell(smoke)); }
+        try
+        {
+            SQLitePCL.Batteries_V2.Init();
+            var shell = new Shell(smoke);
+            int result = app.Run(shell);
+            if (!smoke && result == 0 && shell.PendingInstall is { } update)
+            {
+                single.ReleaseMutex();
+                single.Dispose();
+                update.Install(Root);
+            }
+            return result;
+        }
         catch (Exception e) { Log(e); if (!smoke) MessageBox.Show(e.Message, Name); return 2; }
     }
     public static void Log(Exception e) => File.AppendAllText(Path.Combine(Root, "errors.txt"), DateTime.UtcNow + " " + e + "\n");
@@ -60,7 +72,7 @@ sealed class Storage : IDisposable
     }
     public void Dispose() => connection.Dispose();
 }
-sealed class Shell : Window
+sealed partial class Shell : Window
 {
     [StructLayout(LayoutKind.Sequential)] struct NativePoint { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left, Top, Right, Bottom; }
@@ -80,6 +92,7 @@ sealed class Shell : Window
 
     readonly WebView2 browser = new();
     readonly Storage store = new();
+    readonly CatalogUpdates catalogs = new(Program.Root, Program.Www);
     readonly bool smoke;
     readonly OverlayManager overlays;
     public bool BrowserReady { get; private set; }
@@ -92,33 +105,34 @@ sealed class Shell : Window
         Icon = new BitmapImage(new Uri(Path.Combine(Program.Www, "brand", "amee.png")));
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
-        WindowState = WindowState.Maximized;
         if (resumeOverlay && !smoke) { ShowActivated = false; WindowState = WindowState.Minimized; }
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = new SolidColorBrush(Color.FromRgb(12, 16, 20)); Content = browser;
         if (smoke) { Opacity = 0; ShowInTaskbar = false; ShowActivated = false; WindowState = WindowState.Normal; }
         browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(12, 16, 20);
-        overlays = new OverlayManager(this, store, Toast);
+        overlays = new OverlayManager(this, store, Toast, catalogs.Current);
         SourceInitialized += (_, _) =>
         {
             var handle = new WindowInteropHelper(this).Handle;
-            HwndSource.FromHwnd(handle)?.AddHook(FullscreenBounds);
+            HwndSource.FromHwnd(handle)?.AddHook(WorkAreaBounds);
+            if (!resumeOverlay || smoke) WindowState = WindowState.Maximized;
             if (!smoke) overlays.Bind();
         };
         Loaded += Start;
-        Closed += (_, _) => { overlays.Dispose(); browser.Dispose(); store.Dispose(); };
+        Closed += (_, _) => { StopUpdates(); overlays.Dispose(); browser.Dispose(); store.Dispose(); };
     }
     static bool MonitorBounds(IntPtr handle, out MonitorInfo display)
     {
         display = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         return GetMonitorInfo(MonitorFromWindow(handle, 2), ref display);
     }
-    IntPtr FullscreenBounds(IntPtr handle, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    IntPtr WorkAreaBounds(IntPtr handle, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (message != 0x0024 || !MonitorBounds(handle, out var display)) return IntPtr.Zero;
         var limits = Marshal.PtrToStructure<MinMaxInfo>(lParam);
-        limits.MaxPosition = new NativePoint();
-        limits.MaxSize = new NativePoint { X = display.Monitor.Right - display.Monitor.Left, Y = display.Monitor.Bottom - display.Monitor.Top };
+        // WM_GETMINMAXINFO positions are relative to this monitor, including on secondary displays.
+        limits.MaxPosition = new NativePoint { X = display.Work.Left - display.Monitor.Left, Y = display.Work.Top - display.Monitor.Top };
+        limits.MaxSize = new NativePoint { X = display.Work.Right - display.Work.Left, Y = display.Work.Bottom - display.Work.Top };
         Marshal.StructureToPtr(limits, lParam, false);
         handled = true;
         return IntPtr.Zero;
@@ -136,7 +150,6 @@ sealed class Shell : Window
     }
     async void Start(object sender, RoutedEventArgs args)
     {
-        if (smoke) WindowState = WindowState.Maximized;
         var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Root, "view"));
         await browser.EnsureCoreWebView2Async(env);
         var core = browser.CoreWebView2;
@@ -161,13 +174,16 @@ sealed class Shell : Window
             var m = JsonSerializer.Deserialize<J>(e.WebMessageAsJson);
             switch (m.GetProperty("type").GetString())
             {
-                case "ready": Post(new { type = "init", state = store.Read("profile"), status = overlays.Status, resume = resumeOverlay && !smoke }); break;
-                case "loaded" when !smoke: BrowserReady = true; break;
+                case "ready": Post(new { type = "init", catalog = catalogs.Current, state = store.Read("profile"), status = overlays.Status, resume = resumeOverlay && !smoke }); break;
+                case "loaded" when !smoke: BrowserReady = true; StartUpdates(); break;
+                case "sync" when !smoke: await CheckUpdates(true); break;
+                case "autoUpdate" when !smoke: ChangeUpdates(m); break;
+                case "installUpdate" when !smoke: InstallNow(); break;
                 case "save": store.Save("profile", m.GetProperty("state").GetRawText()); break;
                 case "minimizeWindow": WindowState = WindowState.Minimized; break;
                 case "closeWindow": Close(); break;
                 case "pin": overlays.Pin(m.GetProperty("pin")); break;
-                case "preparePin": overlays.Prepare(m.GetProperty("library")); break;
+                case "preparePin": overlays.Prepare(m.GetProperty("library"), catalogs.Current); break;
                 case "unpin": overlays.Unpin(); break;
                 case "compact": overlays.Compact(); break;
                 case "toggle": overlays.Toggle(); break;
@@ -191,9 +207,9 @@ sealed class Shell : Window
                     var handle = new WindowInteropHelper(this).Handle;
                     if (WindowStyle != WindowStyle.None || WindowState != WindowState.Maximized ||
                         !MonitorBounds(handle, out var display) || !GetWindowRect(handle, out var rect) ||
-                        Math.Abs(rect.Left - display.Monitor.Left) > 1 || Math.Abs(rect.Top - display.Monitor.Top) > 1 ||
-                        Math.Abs(rect.Right - display.Monitor.Right) > 1 || Math.Abs(rect.Bottom - display.Monitor.Bottom) > 1)
-                        throw new Exception("The main window does not fill the monitor.");
+                        Math.Abs(rect.Left - display.Work.Left) > 1 || Math.Abs(rect.Top - display.Work.Top) > 1 ||
+                        Math.Abs(rect.Right - display.Work.Right) > 1 || Math.Abs(rect.Bottom - display.Work.Bottom) > 1)
+                        throw new Exception("The main window does not fit the Windows work area.");
                     string check = await browser.ExecuteScriptAsync("document.querySelectorAll('.listrow').length");
                     if (check == "0") throw new Exception("No compositions");
                     var commandOpen = await browser.ExecuteScriptAsync(
@@ -209,6 +225,10 @@ sealed class Shell : Window
                     await Task.Delay(100);
                     if (await browser.ExecuteScriptAsync("Boolean(document.querySelector('.academy .tierband'))") != "true")
                         throw new Exception("The overlay did not return to the team library.");
+                    ReportUpdates();
+                    await browser.ExecuteScriptAsync("document.querySelector('#rail [data-a=\"go:setting\"]').click()");
+                    if (await browser.ExecuteScriptAsync("document.querySelectorAll('#update-panel [role=switch]').length") != "2")
+                        throw new Exception("Update controls did not load.");
                     var ocrResult = "not available";
                     try
                     {
@@ -216,7 +236,7 @@ sealed class Shell : Window
                         ocrResult = await Recognize(JsonSerializer.Deserialize<string>(sample)!);
                     }
                     catch (Exception err) { Program.Log(err); }
-                    File.WriteAllText(Path.Combine(Program.Root, "ok.txt"), "Loaded " + check + " groups. Fullscreen, SQLite and overlay controls passed. OCR: " + ocrResult);
+                    File.WriteAllText(Path.Combine(Program.Root, "ok.txt"), $"Loaded {check} groups. Work area {rect.Right-rect.Left}x{rect.Bottom-rect.Top}, monitor {display.Monitor.Right-display.Monitor.Left}x{display.Monitor.Bottom-display.Monitor.Top}, SQLite and overlay controls passed. OCR: " + ocrResult);
                     Application.Current.Shutdown(0); break;
             }
         }

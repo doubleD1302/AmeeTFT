@@ -114,7 +114,12 @@ const { chromium } = require("playwright-core"),
     const boardSwap = p.locator('.layoutBoard .board-flex [data-a="tryFlex:0"]');
     const swapGroup = boardSwap.locator("xpath=ancestor::div[contains(@class,'board-flex-swap')][1]");
     assert.equal(await swapGroup.locator(".unit-source img").count(), 1);
-    assert.equal(await swapGroup.locator(".unit-option").count(), 3);
+    const { swapsFor } = await import("../App/www/flex.js");
+    const catalog = require("../App/www/data/catalog.json");
+    const fixture = catalog.comps.find(c => c.id === "431010");
+    const swaps = swapsFor(catalog, fixture, fixture.ids);
+    assert(swaps.length >= 3);
+    assert.equal(await swapGroup.locator(".unit-option").count(), swaps.filter(s => s.out === swaps[0].out).length);
     const portraits = [
       await swapGroup.locator(".unit-source img").getAttribute("src"),
       await boardSwap.locator("img").getAttribute("src"),
@@ -203,7 +208,8 @@ const { chromium } = require("playwright-core"),
     await p.locator("#detail .star").click();
     assert.equal(await p.locator("#detail .mark,#detail .board .rank").count(),0);
     await hit("go:items");
-    assert.equal(await p.locator(".equipment-card").count(),170);
+    assert.equal(await p.locator(".equipment-card").count(),Object.keys(catalog.items).length);
+    assert.equal(catalog.items.DA_Manager19_Emblem.trait, "DA_Manager19");
     await shots("items");
     await p.selectOption("#itemGroup","Trang bị hoàn chỉnh");
     await p.selectOption("#itemTier","A");

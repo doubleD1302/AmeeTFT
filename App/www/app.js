@@ -969,7 +969,7 @@ function builder() {
     '">' +
     btn("saveTeam", "Lưu bài", "star", "primary") +
     "</div>" +
-    board(draft.cells, true, draft.base ? compCore(db, C.find(c => c.id === draft.base)).carry : undefined) +
+    board(draft.cells, true, draft.base && groupByComp.has(draft.base) ? compCore(db, C.find(c => c.id === draft.base)).carry : undefined) +
     '<div class="actions">' +
     btn("new", "Tạo mới", "plus", "small") +
     btn("undo", "Hoàn tác", "", "small") +
@@ -1070,6 +1070,35 @@ function importTeam() {
   };
   el.click();
 }
+let updates;
+function updatePanel() {
+  if (!bridge || !updates) return "";
+  const u = updates;
+  const row = (key, name, status, checked) => `
+    <div class="update-row">
+      <label class="row between"><b>${name}</b>
+        <input type="checkbox" role="switch" aria-label="Tự cập nhật ${name}" data-update="${key}" ${u[key] ? "checked" : ""}>
+      </label>
+      <span>${h(status)}</span>
+      <small>${checked ? "Lần kiểm tra gần nhất · " + new Date(checked).toLocaleString("vi-VN") : "Chưa có lần kiểm tra thành công"}</small>
+    </div>`;
+  return `<section class="card col" id="update-panel">
+    <h2>Tự động cập nhật</h2>
+    <small>Kiểm tra khi mở ứng dụng và mỗi 3 giờ.</small>
+    ${row("autoCatalog", "Giáo án MetaTFT", u.catalogStatus, u.catalogChecked)}
+    ${row("autoRelease", "AmeeTFT " + h(u.version), u.releaseStatus, u.releaseChecked)}
+    <small>${!u.installed ? "Bản chạy trực tiếp. Bạn có thể cài bản mới vào Windows khi tải xong." :
+      u.autoRelease ? "Bản mới sẽ được cài khi bạn đóng ứng dụng ngoài trận." : "Bạn có thể kiểm tra và cài bản mới thủ công."}</small>
+    <div class="row">
+      <button class="primary" data-a="sync" ${u.checking ? "disabled" : ""}>${u.checking ? "Đang kiểm tra…" : "Đồng bộ ngay"}</button>
+      ${u.pending && !u.checking ? btn("installUpdate", "Đóng và cài " + h(u.pending)) : ""}
+    </div>
+  </section>`;
+}
+document.addEventListener("change", e => {
+  const key = e.target.dataset.update;
+  if (key) send("autoUpdate", { key, enabled: e.target.checked });
+});
 function settings() {
   let m = db.meta;
   return (
@@ -1108,7 +1137,7 @@ function settings() {
     btn("speak", "Thử giọng đọc") +
     '</div><small id="keys">' +
     h(S.keyStatus || "Phím tắt hoạt động khi ứng dụng Windows đang mở.") +
-    '</small></div><div class="col"><section class="card col"><h2>Lối tắt ứng dụng</h2>' +
+    '</small></div><div class="col"><div id="updates">' + updatePanel() + '</div><section class="card col"><h2>Lối tắt ứng dụng</h2>' +
     '<div class="row between"><span>Tìm hoặc mở thao tác</span><kbd>Ctrl K</kbd></div>' +
     '<div class="row between"><span>Tìm trong màn đang xem</span><kbd>Ctrl F</kbd></div>' +
     '<div class="row between"><span>Chuyển màn theo thứ tự bảng lệnh</span><kbd>Ctrl 1–8</kbd></div>' +
@@ -1235,6 +1264,7 @@ function initCommands() {
     ...records(I, "Trang bị", item, itemInfo),
     ...records(A, "Nâng cấp", augimg, auginfo),
   ];
+  if (commands) { commands.replace(entries); return commands; }
   return createCommands(actions, entries, shortcuts, () => {
     const input = $("#search");
     if (!input) return false;
@@ -1250,6 +1280,7 @@ document.addEventListener("click", async (e) => {
   const [a, b] = el.dataset.a.split(":"),
     n = Number(b);
   if (a === "close") return $("#modal").close();
+  if (a === "sync" || a === "installUpdate") return send(a);
   if (a === "commands") return commands?.open();
   if (a === "clearSearch") {
     const input = $("#search");
@@ -1533,6 +1564,11 @@ const initial = new Promise((r) => (resolve = r));
 bridge?.addEventListener("message", (e) => {
   const m = e.data;
   if (m.type === "init") resolve(m);
+  if (m.type === "updateStatus") {
+    updates = m;
+    if ($("#updates")) $("#updates").innerHTML = updatePanel();
+  }
+  if (m.type === "catalog") applyCatalog(m.catalog);
   if (m.type === "showCompositions" && S) {
     dismissPreview();
     $("#modal").close();
@@ -1561,21 +1597,39 @@ bridge?.addEventListener("message", (e) => {
   if (m.type === "voice") say(m.message);
   if (m.type === "ocr") coachEvent("ocr", m, ctx());
 });
-async function boot() {
-  send("ready");
-  const [data, trials, info] = await Promise.all([
-    fetch("data/catalog.json").then((r) => r.json()),
-    fetch("data/tockers.json").then((r) => r.json()),
-    bridge ? initial : { state: JSON.parse(localStorage.getItem("nhipco") || "{}") },
-  ]);
+function indexCatalog(data) {
   db = data;
-  trialSteps = trials;
   ({ units: U, items: I, traits: T, augs: A, comps: C } = db);
   compGroups = groupComps(db);
   requirements = new Map(C.map(c => [c, compRequirements(db, c)]));
   searchIndex = new Map(C.map(c => [c, compIndex(db, c, requirements.get(c))]));
   groupByComp = new Map(compGroups.flatMap(entry =>
     [entry.main, ...entry.variants].map(c => [c.id, entry])));
+}
+let pendingCatalog;
+function applyCatalog(data) {
+  clearTimeout(pendingCatalog);
+  if (!["home", "setting", "star"].includes(view) || document.querySelector("dialog[open]") ||
+      document.activeElement?.matches("input,textarea,select,[contenteditable]")) {
+    pendingCatalog = setTimeout(() => applyCatalog(data), 3000);
+    return;
+  }
+  indexCatalog(data);
+  S.current = cur().id;
+  variation = -1;
+  initCommands();
+  render();
+  send("preparePin", {library: C.map(c => pinPayload(c, -1))});
+}
+async function boot() {
+  send("ready");
+  const [data, trials, info] = await Promise.all([
+    bridge ? initial.then(i => i.catalog) : fetch("data/catalog.json").then((r) => r.json()),
+    fetch("data/tockers.json").then((r) => r.json()),
+    bridge ? initial : { state: JSON.parse(localStorage.getItem("nhipco") || "{}") },
+  ]);
+  trialSteps = trials;
+  indexCatalog(data);
   S = {
     current: C[0].id,
     teams: [],

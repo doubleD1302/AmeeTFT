@@ -71,7 +71,8 @@ sealed partial class OverlayManager : IDisposable
     readonly Shell shell;
     readonly Action<string> toast;
     readonly Storage store;
-    readonly J data;
+    J data;
+    public bool InMatch { get; private set; }
     readonly Window panel = Float(390);
     readonly Window tips = Float(40);
     readonly Window[] labels = [Float(226), Float(226), Float(226)];
@@ -96,10 +97,10 @@ sealed partial class OverlayManager : IDisposable
     string report = "", keyReport = "";
     Rect frame;
     Window? picker;
-    public OverlayManager(Shell owner, Storage db, Action<string> notify)
+    public OverlayManager(Shell owner, Storage db, Action<string> notify, J catalog)
     {
         shell = owner; store = db; toast = notify;
-        data = JsonSerializer.Deserialize<J>(File.ReadAllBytes(Path.Combine(Program.Www, "data", "catalog.json")));
+        data = catalog;
         var pos = db.Read("anchor");
         automatic = db.Read("autoLevel").ValueKind != JsonValueKind.False;
         var spot = db.Read("levelSpot");
@@ -214,8 +215,10 @@ sealed partial class OverlayManager : IDisposable
     readonly Dictionary<string, J> library = [];
     bool pendingOpen;
     bool hasRoute => Ready && !tockers && Steps[0].GetArrayLength() >= 3;
-    public void Prepare(J collection)
+    void Prepare(J collection) => Prepare(collection, data);
+    public void Prepare(J collection, J catalog)
     {
+        data = catalog;
         library.Clear();
         foreach (var entry in collection.EnumerateArray())
             library[entry.GetProperty("comp").GetString()!] = entry;
@@ -324,6 +327,7 @@ sealed partial class OverlayManager : IDisposable
     }
     void UpdatePresence(bool focused, bool inMatch, int session, bool trial)
     {
+        InMatch = inMatch;
         bool entered = inMatch && session != match;
         if (entered || (!inMatch && (active || levels.Level!=0))) {
             ResetTracking();
@@ -788,11 +792,13 @@ sealed partial class OverlayManager : IDisposable
         if (ArtifactStrip(Current.GetProperty("cells").EnumerateArray().Where(v => v.ValueKind == JsonValueKind.Object).ToArray()) == null)
             throw new Exception("Missing board artifact suggestions");
         var expectedStage = step;
+        // A level-seven route can already be at 5-1. Test against its final checkpoint.
+        int finalRound = RoundCode(Steps[Steps.GetArrayLength()-1][0].GetString()!);
         ToggleTips();
-        AcceptRound(56);
+        AcceptRound(finalRound);
         if (step != expectedStage) throw new Exception("Round accepted on one scan");
-        AcceptRound(56);
-        if (step <= expectedStage || !reminder) throw new Exception("Round did not advance automatic tips");
+        AcceptRound(finalRound);
+        if (step != Steps.GetArrayLength()-1 || step <= expectedStage || !reminder) throw new Exception("Round did not advance automatic tips");
         ChooseComp(library.Keys.Skip(1).First());
         if(page!=6) throw new Exception("Sync on switch");
         UpdatePresence(false,false,game.Match,false);

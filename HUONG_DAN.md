@@ -1,6 +1,6 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.12.0 · Mùa 19 · Bản vá 19.2 · 16/12/2026**
+**Bản thử nghiệm 0.13.0 · Mùa 19 · Bản vá 19.2 · 16/12/2026**
 
 **Đã ghim bài thì vào trận bảng sẽ tự mở**, mặc định thu gọn ở góc trên trái. Khi chưa ghim, bạn vẫn có nút **Tất cả đội hình** ở góc trên phải. Nút và các bảng chỉ hiện khi TFT đang ở trong trận và đang được chọn.
 
@@ -8,10 +8,17 @@ Bấm **Tất cả đội hình** trên bảng trong trận để mở thư vi�
 
 ## Cài đặt và mở ứng dụng
 
-- Trên Windows 10 phiên bản 2004 trở lên hoặc Windows 11 x64, mở **AmeeTFT-Setup-0.12.0-win-x64.exe** trong **Release**. Chọn lối tắt trên màn hình nền và trong menu Start, rồi nhấn **Tiếp tục** và **Cài đặt**. Bộ cài có sẵn .NET. Nếu thiếu WebView2, máy cần kết nối Internet để tải từ Microsoft.
-- Mở **AmeeTFT** từ lối tắt. Cửa sổ mở toàn màn hình. Dùng nút thu nhỏ hoặc đóng ở góc phải.
-- Để cập nhật, đóng AmeeTFT rồi chạy bộ cài mới. Để gỡ, tìm **AmeeTFT** trong danh sách ứng dụng đã cài của Windows. Dữ liệu cá nhân được giữ tại `%LOCALAPPDATA%\NhipCoTFT`.
+- Trên Windows 10 phiên bản 2004 trở lên hoặc Windows 11 x64, mở **AmeeTFT-Setup-0.13.0-win-x64.exe** trong **Release**. Chọn lối tắt trên màn hình nền và trong menu Start, rồi nhấn **Tiếp tục** và **Cài đặt**. Bộ cài có sẵn .NET. Nếu thiếu WebView2, máy cần kết nối Internet để tải từ Microsoft.
+- Mở **AmeeTFT** từ lối tắt. Cửa sổ phóng to vừa vùng làm việc của Windows và chừa thanh tác vụ. Dùng nút thu nhỏ hoặc đóng ở góc phải.
+- Nếu đang dùng phiên bản trước 0.13.0, hãy đóng AmeeTFT rồi chạy bộ cài mới một lần. Để gỡ, tìm **AmeeTFT** trong danh sách ứng dụng đã cài của Windows. Dữ liệu cá nhân được giữ tại `%LOCALAPPDATA%\NhipCoTFT`.
 - Nếu dùng bản chạy trực tiếp, mở **AmeeTFT.exe** trong **Release/AmeeTFT** và giữ nguyên thư mục www cùng các DLL cạnh tệp chạy. Bản này cần .NET 10 Desktop Runtime và Microsoft Edge WebView2 Runtime.
+
+## Tự động cập nhật
+
+Mở **Thiết lập → Tự động cập nhật** để bật hoặc tắt từng mục. Theo mặc định, ứng dụng kiểm tra khi mở và mỗi 3 giờ. Nút **Đồng bộ ngay** kiểm tra cả hai mục theo yêu cầu.
+
+- **Giáo án MetaTFT** lấy dữ liệu đã kiểm tra từ GitHub. Khi đang chơi, bạn có thể mở lại sau trận để nhận giáo án mới. Nếu nguồn đã đổi bản vá, ứng dụng giữ dữ liệu hiện tại cho đến khi có bản tương thích. Thời điểm của dữ liệu nằm ở mục **Dữ liệu mùa 19**.
+- **AmeeTFT** lấy bản ổn định từ GitHub Releases và kiểm tra SHA-256. Bản cài Windows tự nâng cấp khi bạn đóng ứng dụng ngoài trận. Đợi bộ cài hoàn tất rồi mở lại từ Desktop. Nếu dùng bản chạy trực tiếp, nhấn **Đóng và cài** để chuyển sang bản cài Windows.
 
 ## Đội hình, trang bị và nâng cấp
 
@@ -105,11 +112,11 @@ Nếu không thấy bảng, chọn chế độ cửa sổ không viền và xem 
 | Dữ liệu | Phạm vi bản thử |
 |---|---|
 | [Riot Data Dragon](https://developer.riotgames.com/docs/tft#data-dragon) | Bộ 16.24.1, 94 tướng, 50 tộc hệ, 170 vật phẩm và mô tả tiếng Việt. Vật phẩm bao gồm ấn, linh kiện và vật phẩm đặc biệt |
-| [MetaTFT Comps](https://www.metatft.com/comps) | Xếp hạng từ Bạch Kim trở lên. 68 bài được gom thành 42 nhóm. 65 bài có hạng và chi tiết, gồm 14 bài tình huống. 62 bàn có đủ vị trí, 3 bàn thiếu một ô mỗi bàn. 3 bài chưa xếp hạng thiếu sơ đồ. AmeeTFT gợi ý các ô còn thiếu. Có 1.028 mẫu theo cấp. Hạng chữ lấy trực tiếp từ MetaTFT cho từng bài. Hạng trung bình, Top 4 và Top 1 tính từ phân bố thứ hạng. |
+| [MetaTFT Comps](https://www.metatft.com/comps) | Xếp hạng từ Bạch Kim trở lên. 68 bài được gom thành 42 nhóm. 65 bài có hạng và chi tiết, gồm 16 bài tình huống. 63 bàn có đủ vị trí, 2 bàn thiếu vị trí. 3 bài chưa xếp hạng thiếu sơ đồ. AmeeTFT gợi ý các ô còn thiếu. Có 1.034 mẫu theo cấp. Hạng chữ lấy trực tiếp từ MetaTFT cho từng bài. Hạng trung bình, Top 4 và Top 1 tính từ phân bố thứ hạng. |
 | [MetaTFT Augments](https://www.metatft.com/augments) | 361 hạng chuyên gia và danh mục bổ sung cho các lõi thiếu trong Data Dragon. Lọc vòng là lọc thời điểm xuất hiện. Không có hạng riêng từng vòng trong dữ liệu thu được |
-| Liên kết bài và lõi | Dữ liệu có 10 bài ghi rõ lõi tướng. Danh sách lõi theo bài trong phản hồi chi tiết thiếu mã lõi. AmeeTFT kết hợp lõi tướng, tộc hệ, nhu cầu trang bị và lối chơi thành 1.678 liên kết tham khảo. |
+| Liên kết bài và lõi | Dữ liệu có 10 bài ghi rõ lõi tướng. Danh sách lõi theo bài trong phản hồi chi tiết thiếu mã lõi. AmeeTFT kết hợp lõi tướng, tộc hệ, nhu cầu trang bị và lối chơi thành 1.682 liên kết tham khảo. |
 
-Dữ liệu được lưu ngoại tuyến. Khi nguồn thay đổi, bản đang mở không tự tải dữ liệu mới. Ứng dụng tính tướng khác nhau, sao K/DA và ấn đã nhận diện khi xác định mốc tộc hệ. Bản thử chưa kiểm tra mọi giới hạn trang bị và điều kiện tộc hệ đặc biệt.
+Dữ liệu được lưu ngoại tuyến. Khi mất mạng, ứng dụng dùng giáo án tương thích đã lưu. Ấn Quản Lý được bổ sung từ MetaTFT. Ứng dụng tính tướng khác nhau, sao K/DA và ấn đã nhận diện khi xác định mốc tộc hệ. Bản thử chưa kiểm tra mọi giới hạn trang bị và điều kiện tộc hệ đặc biệt.
 
 Dữ liệu cá nhân lưu tại `%LOCALAPPDATA%\NhipCoTFT\desk.db`. Đóng app trước khi sao lưu tệp này. Các lỗi hệ thống nếu có nằm ở `errors.txt` trong cùng thư mục. Đây là bản thử cục bộ. Chưa xác minh quyền tái phân phối dữ liệu MetaTFT, chưa có phê duyệt phát hành từ Riot. Xem [chính sách TFT](https://developer.riotgames.com/docs/tft#game-policy) và [chính sách chung](https://developer.riotgames.com/policies/general) trước khi phân phối.
 
