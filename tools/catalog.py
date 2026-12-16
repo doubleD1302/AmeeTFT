@@ -166,6 +166,10 @@ def build():
     for k,v in riot('item').items():
         x=ei.get(k,{})
         items[k]=dict(n=v['name'],recipe=x.get('composition') or [],desc=render(x))
+    # This non-craftable emblem appears on MetaTFT boards but is missing in Data Dragon 16.24.1.
+    k='DA_Manager19_Emblem'
+    if k not in items:
+        items[k]=dict(n=ei[k]['name'],recipe=[],desc=render(ei[k]))
     # Fallback for early units without a comp-specific build.
     popularity=get('unit_items_processed')
     assert popularity['tft_set']==raw['tft_set']
