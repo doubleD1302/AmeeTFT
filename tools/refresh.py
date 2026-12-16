@@ -17,7 +17,15 @@ with tempfile.TemporaryDirectory(prefix='update-',dir=cache) as tmp:
     stage=Path(tmp)
     if '--offline' not in sys.argv:
         os.environ['NHIPCO_STAGE']=stage.as_posix()+'/'
-        subprocess.run(['node','tools/collect.cjs'],check=True,timeout=480)
+        subprocess.run(['node','tools/collect.cjs'],check=True,timeout=900)
+        stats = json.loads((stage/'comps_stats.json').read_bytes())
+        patch = stats['resolved_patch']
+        actual = patch['patch'] + (patch['b_patch_version'] or '')
+        if actual != json.loads(dest.read_bytes())['meta']['patch']:
+            if os.getenv('GITHUB_ACTIONS') == 'true':
+                (cache/'new-patch.txt').write_text(actual, encoding='utf-8')
+                sys.exit(0)
+            raise ValueError(f'Patch {actual} requires a compatible app release')
         vi=requests.get('https://data.metatft.com/lookups/TFTSet19_latest_vi_vn.json',timeout=30)
         vi.raise_for_status()
         (stage/'vi.json').write_bytes(vi.content)

@@ -52,7 +52,9 @@ for (const {main, carry, variants} of groups) {
   }
 }
 const groupOf = id => groups.find(({main, variants}) => main.id === id || variants.some(c => c.id === id));
-if (d.comps.some(c => c.id === "431040")) {
+// Identity, tiers and exact lineups are assertions about this historical sample only.
+const initialSnapshot = d.meta.date === "2026-12-16T11:52:56.575000+00:00";
+if (initialSnapshot) {
   const required = id => compRequirements(d, d.comps.find(c => c.id === id)).map(r => r.id);
   assert.deepEqual(required("431003"), ["DA_Kennen19_HeroAugment"]);
   assert.deepEqual(required("431006"), [beachEmblem]);
@@ -179,7 +181,7 @@ const sample = {
 const chunks = (s) => s.slice(2, 32).match(/.../g).sort();
 for (const [k, code] of Object.entries(sample)) {
   const c = d.comps.find((c) => c.id === k);
-  if (c && d.meta.patch === "19.2") assert.deepEqual(chunks(teamCode(d, c.ids)), chunks(code));
+  if (c && initialSnapshot) assert.deepEqual(chunks(teamCode(d, c.ids)), chunks(code));
 }
 const queries = {
   econ: ["tích lãi", "Quản lý vàng", "giữ tiền ra sao", "giữ kinh tế đầu trận"],
