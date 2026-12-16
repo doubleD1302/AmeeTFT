@@ -1,6 +1,6 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.13.0 · Mùa 19 · Bản vá 19.2 · 16/12/2026**
+**Bản thử nghiệm 0.14.0 · Mùa 19 · Bản vá 19.2 · 16/12/2026**
 
 **Đã ghim bài thì vào trận bảng sẽ tự mở**, mặc định thu gọn ở góc trên trái. Khi chưa ghim, bạn vẫn có nút **Tất cả đội hình** ở góc trên phải. Nút và các bảng chỉ hiện khi TFT đang ở trong trận và đang được chọn.
 
@@ -8,7 +8,7 @@ Bấm **Tất cả đội hình** trên bảng trong trận để mở thư vi�
 
 ## Cài đặt và mở ứng dụng
 
-- Trên Windows 10 phiên bản 2004 trở lên hoặc Windows 11 x64, mở **AmeeTFT-Setup-0.13.0-win-x64.exe** trong **Release**. Chọn lối tắt trên màn hình nền và trong menu Start, rồi nhấn **Tiếp tục** và **Cài đặt**. Bộ cài có sẵn .NET. Nếu thiếu WebView2, máy cần kết nối Internet để tải từ Microsoft.
+- Trên Windows 10 phiên bản 2004 trở lên hoặc Windows 11 x64, mở **AmeeTFT-Setup-0.14.0-win-x64.exe** trong **Release**. Chọn lối tắt trên màn hình nền và trong menu Start, rồi nhấn **Tiếp tục** và **Cài đặt**. Bộ cài có sẵn .NET. Nếu thiếu WebView2, máy cần kết nối Internet để tải từ Microsoft.
 - Mở **AmeeTFT** từ lối tắt. Cửa sổ phóng to vừa vùng làm việc của Windows và chừa thanh tác vụ. Dùng nút thu nhỏ hoặc đóng ở góc phải.
 - Nếu đang dùng phiên bản trước 0.13.0, hãy đóng AmeeTFT rồi chạy bộ cài mới một lần. Để gỡ, tìm **AmeeTFT** trong danh sách ứng dụng đã cài của Windows. Dữ liệu cá nhân được giữ tại `%LOCALAPPDATA%\NhipCoTFT`.
 - Nếu dùng bản chạy trực tiếp, mở **AmeeTFT.exe** trong **Release/AmeeTFT** và giữ nguyên thư mục www cùng các DLL cạnh tệp chạy. Bản này cần .NET 10 Desktop Runtime và Microsoft Edge WebView2 Runtime.
@@ -103,7 +103,19 @@ Nếu không thấy bảng, chọn chế độ cửa sổ không viền và xem 
 
 ## Huấn luyện
 
-- **Trước trận** cho phép chọn bài, thử các câu hỏi như “Cần ghép đồ gì?” hoặc “Nên roll ở cấp nào?” và so sánh ba lõi. Bộ phân loại văn bản tiếng Việt chạy cục bộ bằng TF-IDF và k láng giềng gần nhất. Lời giải dựa trên dữ liệu tra cứu và mẫu chuyên môn cho bảy chủ đề. Bản này chưa dùng mô hình ngôn ngữ sinh văn bản.
+**Phòng tập** dùng tình huống giả định trước trận. Bạn có thể bắt đầu từ một đề có sẵn, bốc đề hoặc tự dựng. Bấm biểu tượng huấn luyện trong giáo án hạng S, A hoặc B để tập thẳng khung của giáo án đó.
+
+1. **Đọc bài**. Chọn tướng, kể cả bản sao, rồi chọn linh kiện còn dư và đồ hoàn chỉnh. Bấm ảnh để bỏ. Các tín hiệu gồm số tướng trùng với khung đầu và cuối, cặp tướng, trang bị ghép được và điều kiện lõi hoặc ấn. Nhóm có tín hiệu rõ được lọc trước. Trong nhóm phù hợp, ưu tiên hạng S rồi A rồi B, sau đó xét độ khớp và cỡ mẫu. Khi không có tín hiệu, danh sách chỉ phản ánh hạng chung. Cùng carry có thể có nhiều biến thể.
+2. **Chọn lõi**. Thử tối đa ba lõi có trong danh mục vòng 2-1. Mỗi lần chọn lại, ứng dụng tính lại điều kiện. Biến thể cần lõi hoặc ấn chỉ được xét khi có lựa chọn tương ứng. Điều kiện mở tướng được ghi riêng để bạn kiểm tra. Trong phần Hỏi đáp, bạn vẫn có thể nghiên cứu một giáo án có điều kiện.
+3. **Giữ máu & xếp bàn**. Chọn cấp 4–9, đổi mẫu, bấm tướng rồi bấm ô đích. Kiểm tra vị trí theo tầm đánh và tuyến chắn. Sơ đồ là gợi ý bố trí. Cỡ mẫu thuộc khung tướng, không chứng minh hiệu quả của ô đứng hay xác suất chuyển bài. Không cần thay hết bàn để đi từ mẫu này sang mẫu khác.
+4. **Vàng & trang bị**. Nhập ngân sách và chi phí dự kiến, bấm Tính lại ngân sách. Ghép hoặc tách thử từng món trong bài tập. Một linh kiện chỉ được dùng một lần. Tách thử không có nghĩa là có thể tách đồ trong trận.
+5. **Xoay bài**. Chọn vấn đề quan sát được và điền máu, số bản sao, vàng. So tướng giữ được, tướng phải mua, đồ dùng lại và mốc hệ giảm. Chi phí ước tính cho một bản mỗi tướng mới, chưa tính nâng sao, tiền bán và chi phí tìm tướng. Dấu hiệu rủi ro là quy tắc luyện tập, không dự đoán kết quả trận.
+
+**Sau trận**. Dừng video hoặc xem ảnh ở từng vòng, xác nhận dữ kiện rồi bấm Ghi mốc vào hồ sơ. Thêm một vòng khác để so dòng thời gian. Bấm Thử lại để đưa dữ kiện đã ghi vào phòng tập. Các giá trị chưa biết dùng giả định có thể sửa. Kết thúc trận này trước khi ghi trận khác.
+
+**Hồ sơ** ghi tối đa 100 lượt gần nhất trên máy, gồm câu trả lời, quyết định đã lưu và mốc trận. Mục này gợi ý kỹ năng cần ôn theo lỗi và vấn đề bạn ghi nhận. Có thể chơi lại từng mốc, đổi lựa chọn hoặc xóa lượt. **Nhật ký** lưu riêng các buổi hỏi đáp đã chọn lưu.
+
+- **Hỏi đáp & lõi** cho phép chọn bài, thử các câu hỏi như “Cần ghép đồ gì?” hoặc “Nên roll ở cấp nào?” và so sánh ba lõi. Bộ phân loại văn bản tiếng Việt chạy cục bộ bằng TF-IDF và k láng giềng gần nhất. Lời giải dựa trên dữ liệu tra cứu và mẫu chuyên môn cho bảy chủ đề. Bản này chưa dùng mô hình ngôn ngữ sinh văn bản.
 - **Sau trận** cho phép mở ảnh PNG, JPEG, WebP hoặc video MP4, WebM có codec được hỗ trợ. Dừng tại khung cần phân tích rồi bấm **Đọc chữ trên ảnh**. Windows OCR thử đọc chữ và điền vòng. Kiểm tra lại rồi nhập vàng, máu, cấp và lõi nếu biết. Phần xem lại chưa nhận diện toàn bộ video hoặc cửa hàng từ ảnh đã lưu.
 - Chọn **Lưu vào nhật ký** để lưu bài tập và phần phân tích. Ảnh hoặc video gốc không được lưu trong cơ sở dữ liệu. Khi tự đồng bộ cấp, ảnh vùng HUD chỉ được xử lý trong bộ nhớ trên máy, không được lưu hoặc gửi đi. Ứng dụng không đọc bộ nhớ game hoặc thao tác thay người chơi.
 

@@ -2,11 +2,17 @@
 
 AmeeTFT là ứng dụng Windows tiếng Việt giúp người chơi Đấu Trường Chân Lý tìm đội hình, so sánh biến thể, xếp bàn và ghim hướng dẫn trong trận.
 
-**[Tải AmeeTFT 0.13.0 cho Windows x64](https://github.com/doubleD1302/AmeeTFT/releases/download/v0.13.0/AmeeTFT-Setup-0.13.0-win-x64.exe)** · [Ghi chú phát hành](https://github.com/doubleD1302/AmeeTFT/releases/tag/v0.13.0) · [Hướng dẫn sử dụng](HUONG_DAN.md) · [Kế hoạch](KE_HOACH_TFT_OVERLAY.md)
+**[Tải AmeeTFT 0.14.0 cho Windows x64](https://github.com/doubleD1302/AmeeTFT/releases/download/v0.14.0/AmeeTFT-Setup-0.14.0-win-x64.exe)** · [Ghi chú phát hành](https://github.com/doubleD1302/AmeeTFT/releases/tag/v0.14.0) · [Hướng dẫn sử dụng](HUONG_DAN.md) · [Kế hoạch](KE_HOACH_TFT_OVERLAY.md)
 
 Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc menu Start khi cài đặt. Nếu máy chưa có WebView2, hãy kết nối Internet để tải thành phần này từ Microsoft.
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
+
+## Phòng tập 0.14.0
+
+**Huấn luyện** có năm chặng từ đọc khởi đầu đến xoay bài, kèm so lõi, bàn xếp tướng, công thức đồ và ngân sách. Dùng **Sau trận** để ghi lại nhiều mốc, rồi vào **Hồ sơ** để thử quyết định khác và ôn kỹ năng. Xem [cách luyện tập](HUONG_DAN.md#huấn-luyện).
+
+Mục tiêu luyện tập giới hạn ở S, A, B. Bộ lọc xét điều kiện từng biến thể, ưu tiên hạng cao trong các phương án phù hợp và giữ thư viện tra cứu đầy đủ. Xem `App/www/training.js` cho quy tắc, `App/www/studio.js` cho giao diện và `Tests/training.mjs` cho kiểm thử. Tính năng dùng dữ liệu trên máy và tình huống luyện tập, không tự phân tích trận đang chơi.
 
 ## Đồng bộ
 

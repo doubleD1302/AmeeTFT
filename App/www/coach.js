@@ -1,6 +1,8 @@
 import { guideSteps, roadmap } from "./roadmap.js";
 import { fold, styleName, suggestedAugments, makeTeam } from "./core.js";
 import { compCore } from "./comps.js";
+import { eligible,eligibleComps } from "./training.js";
+import { studio,studioInput,studioAct,reviewExtras,reviewAct,resetTraining } from "./studio.js";
 
 // Local Vietnamese intent recognition. TF-IDF over word unigrams and bigrams,
 // five nearest labelled examples, with abstention for unsupported questions.
@@ -255,7 +257,7 @@ export function explain(db, c, question, picks = []) {
     source: c.n + " · " + db.meta.patch + " · MetaTFT, Data Dragon và giáo án nội bộ",
   };
 }
-let mode = 0,
+let mode = 3,
   url = null,
   frameId = 0,
   question = "Nên roll ở cấp nào?",
@@ -267,10 +269,18 @@ function revoke() {
   frameId++;
   sessionDraft = null;
 }
-export function coachPage({ db, btn, h, sel, S, cur, augimg, rank }) {
+export function coachTab(next){mode=next;resetTraining();}
+function selected(ctx){
+  return eligible(ctx.cur())?ctx.cur():eligibleComps(ctx.db)[0];
+}
+export function coachPage(ctx) {
+  const { db, btn, h, sel, S, augimg, rank }=ctx;
   revoke();
-  const c = cur(),
-    picks = S.compare.filter((i) => db.augs[i]);
+  const nav='<div class="lab-nav">'+[[3,"Phòng tập"],[0,"Hỏi đáp & lõi"],[1,"Sau trận"],[4,"Hồ sơ"],[2,"Nhật ký"]]
+    .map(([i,t])=>btn("mode:"+i,t,"",i===mode?"on":"")).join("")+"</div>";
+  if(mode===3||mode===4)return nav+studio(ctx,mode===4);
+  const c = selected(ctx);
+  if(!c)return nav+"<p>Chưa có giáo án từ hạng B trở lên.</p>";
   const options = [
     ["", "Chọn lõi…"],
     ...Object.keys(db.augs)
@@ -332,7 +342,7 @@ export function coachPage({ db, btn, h, sel, S, cur, augimg, rank }) {
     '</div><label class="field"><span>Lõi đã chọn nếu biết</span>' +
     sel("picked", options, "") +
     '</label><textarea id="remark" placeholder="Điều bạn muốn xem lại, ví dụ đã roll từ 50 xuống 10 vàng…" maxlength="600"></textarea><label><input type="checkbox" id="confirmed"> Tôi đã xác nhận dữ kiện trên từ trận đã kết thúc</label>' +
-    btn("review", "Phân tích mốc này", "coach", "primary") +
+    btn("review", "Phân tích mốc này", "coach", "primary") + reviewExtras(S) +
     "<small>OCR hiển thị chữ thô để đối chiếu. Bạn xác nhận vàng, máu, cấp và nâng cấp thủ công. Không suy đoán lựa chọn ngoài ảnh.</small></div>";
   const history =
     '<div class="card col"><h2>Nhật ký luyện tập · ' +
@@ -357,14 +367,11 @@ export function coachPage({ db, btn, h, sel, S, cur, augimg, rank }) {
     (S.sessions.length ? "" : "<p>Chưa có buổi nào được lưu.</p>") +
     "</div>";
   return (
-    '<div class="filters">' +
-    ["Trước trận", "Sau trận", "Nhật ký"]
-      .map((t, i) => btn("mode:" + i, t, "", i === mode ? "on" : ""))
-      .join("") +
+    nav + '<div class="filters"><b>Giáo án S → A → B</b>' +
     '<div class="grow"></div>' +
     sel(
       "coachComp",
-      db.comps.map((x) => [x.id, x.n]),
+      eligibleComps(db).map((x) => [x.id, x.tier+" · "+x.n]),
       c.id,
     ) +
     '</div><div class="half">' +
@@ -386,6 +393,8 @@ function refresh(ctx) {
   $("#coach-content").innerHTML = coachPage(ctx);
 }
 export function coachInput(t, ctx) {
+  if(t.dataset.learn==="incident")return;
+  if(t.dataset.learn||t.dataset.amount)return studioInput(t,ctx,refresh);
   if (t.id === "coachComp") {
     ctx.S.current = t.value;
     ctx.save();
@@ -412,9 +421,14 @@ export function coachInput(t, ctx) {
   }
 }
 export async function coachEvent(action, b, ctx) {
-  const { db, S, cur, btn, h, save, toast, send, bridge } = ctx;
+  const { db, S, btn, h, save, toast, send, bridge } = ctx;
+  const cur=()=>selected(ctx);
+  if(action==="lab"){
+    if(mode===1)return reviewAct(b,ctx,cur(),coachTab,refresh);
+    return studioAct(b,ctx,refresh,coachTab);
+  }
   if (action === "mode") {
-    mode = Number(b);
+    coachTab(Number(b));
     return refresh(ctx);
   }
   if (action === "clearCompare") {

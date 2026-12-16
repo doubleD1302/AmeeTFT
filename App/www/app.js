@@ -1,6 +1,8 @@
 import { overlaySteps, roadmap } from "./roadmap.js";
 import { esc as h, styleName, tierOrder, validate, makeTeam, activeTraits, teamLevel, suggestedAugments, beachInstruments, instrumentSettings } from "./core.js";
-import { coachPage, coachEvent, coachInput } from "./coach.js";
+import { coachPage, coachEvent, coachInput, coachTab } from "./coach.js";
+import { beginGuide } from "./studio.js";
+import { eligible } from "./training.js";
 import { progression, chosen, lineup, pinBoards } from "./levels.js";
 import { boardFlexView, swapsFor } from "./flex.js";
 import { compCore, compRequirements, groupComps } from "./comps.js";
@@ -246,7 +248,7 @@ const workspaces = [
 const navPages = [...workspaces.flatMap(([, ids]) => ids), "setting"];
 const opts = (ls, all) => [["", all], ...ls.map((x) => [x, x])];
 const selected = () => chosen(db, cur(), variation).ids;
-const ctx = () => ({ db, S, btn, h, sel, send, save, toast, cur, augimg, rank, show, go, bridge });
+const ctx = () => ({ db, S, btn, h, sel, send, save, toast, cur, augimg, rank, show, go, bridge, openGuide: id => selectComp(id,true) });
 function show(body) {
   const d = $("#modal");
   d.innerHTML =
@@ -760,6 +762,7 @@ function detail() {
       <div class="guidebar">${tabs("tab", ["Sơ đồ", "Nâng cấp", "Lộ trình"], tab)}
         ${variantChoices(compGroup, c)}
       <div class="actions guide-tools">
+        ${eligible(c)?btn("practiceGuide", "", "coach", "icon-button", "Luyện khung giữ máu"):""}
         ${btn("build", "", "board", "icon-button", "Chỉnh đội hình")}
         ${btn("code", "", "copy", "icon-button", "Mã đội")}
         ${favorite(c)}
@@ -1303,7 +1306,9 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (a === "window") return send(b === "minimize" ? "minimizeWindow" : "closeWindow");
-  if (a === "go") return go(b);
+  if (a === "go") { if (b === "coach") coachTab(3); return go(b); }
+  if (a === "coach") { coachTab(0); return go("coach"); }
+  if (a === "practiceGuide") { beginGuide(db,S,cur()); save(); coachTab(3); return go("coach"); }
   if (a === "fold") {
     collapsed = true;
     $("#detail").remove();
@@ -1468,6 +1473,7 @@ document.addEventListener("click", async (e) => {
   if (a === "import") return importTeam();
   if (a === "export") return exportTeam();
   if (a === "compare") {
+    coachTab(0);
     S.compare = [b, ...S.compare.filter((i) => i !== b)].slice(0, 3);
     save();
     $("#modal").close();

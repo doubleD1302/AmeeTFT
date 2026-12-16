@@ -229,6 +229,12 @@ sealed partial class Shell : Window
                     await browser.ExecuteScriptAsync("document.querySelector('#rail [data-a=\"go:setting\"]').click()");
                     if (await browser.ExecuteScriptAsync("document.querySelectorAll('#update-panel [role=switch]').length") != "2")
                         throw new Exception("Update controls did not load.");
+                    await browser.ExecuteScriptAsync("document.querySelector('#rail [data-a=\"go:coach\"]').click()");
+                    if (await browser.ExecuteScriptAsync("document.querySelectorAll('.lab-steps button').length") != "5")
+                        throw new Exception("Training room did not load.");
+                    await browser.ExecuteScriptAsync("document.querySelector('[data-a=\"lab:step,2\"]').click()");
+                    if (await browser.ExecuteScriptAsync("document.querySelectorAll('.lab-board button').length") != "28")
+                        throw new Exception("Training board did not load.");
                     var ocrResult = "not available";
                     try
                     {
@@ -236,7 +242,7 @@ sealed partial class Shell : Window
                         ocrResult = await Recognize(JsonSerializer.Deserialize<string>(sample)!);
                     }
                     catch (Exception err) { Program.Log(err); }
-                    File.WriteAllText(Path.Combine(Program.Root, "ok.txt"), $"Loaded {check} groups. Work area {rect.Right-rect.Left}x{rect.Bottom-rect.Top}, monitor {display.Monitor.Right-display.Monitor.Left}x{display.Monitor.Bottom-display.Monitor.Top}, SQLite and overlay controls passed. OCR: " + ocrResult);
+                    File.WriteAllText(Path.Combine(Program.Root, "ok.txt"), $"Loaded {check} groups. Work area {rect.Right-rect.Left}x{rect.Bottom-rect.Top}, monitor {display.Monitor.Right-display.Monitor.Left}x{display.Monitor.Bottom-display.Monitor.Top}, training, SQLite and overlay controls passed. OCR: " + ocrResult);
                     Application.Current.Shutdown(0); break;
             }
         }
