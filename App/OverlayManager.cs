@@ -538,7 +538,9 @@ sealed partial class OverlayManager : IDisposable
         if (!active) { toast("Vào trận TFT rồi nhấn Alt + A để mở nhãn lõi."); return; }
         if (labelMode) { CloseLabels(); return; }
         if (!visible && current != null) comp = current;
-        labelMode = true; Array.Clear(options); DrawLabels(); Track(); timer.Start();
+        if (!tockers && AugmentStage is "2-1" or "3-2" or "4-2") round=AugmentStage;
+        augmentTracker.Names.CopyTo(options,0);
+        labelMode = true; DrawLabels(); Track(); timer.Start();
     }
     void CloseLabels() { labelMode = false; picker?.Close(); Array.Clear(options); foreach (var w in labels) w.Hide(); RefreshSuggestions(); }
     void DrawLabels()
@@ -568,7 +570,7 @@ sealed partial class OverlayManager : IDisposable
     }
     void Pick(int index)
     {
-        picker?.Close(); options[index] = null; DrawLabels();
+        picker?.Close();
         var w = Float(340); picker = w; w.ShowActivated = true; w.Focusable = true;
         w.Left = frame.Left + Math.Max(0, frame.Width - w.Width - 10); w.Top = frame.Top + 56;
         var stack = new StackPanel(); w.Content = Panel(stack);
@@ -851,6 +853,7 @@ sealed partial class OverlayManager : IDisposable
         DrawPanel();
         SnapshotGroup("hud-progress.png");
         ResetProgress();
+        TestAugmentBadges("pinned");
         var augPreview = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var id in new [] { "DA_EpicRolldown", "DA_Glitterbomb19_RerollExe", "DA_SilverDestiny" })
         {
@@ -859,8 +862,7 @@ sealed partial class OverlayManager : IDisposable
             if (badge.Height != 30 || badge.Width > 80 || row.Children.Count is < 1 or > 3 ||
                 row.Children.Cast<UIElement>().Skip(1).Any(child => child is not Image))
                 throw new Exception("Augment badge must contain only tier and portraits");
-            if (id == "DA_Glitterbomb19_RerollExe" && row.Children.Count != 3 ||
-                id == "DA_SilverDestiny" && row.Children.Count != 1)
+            if (row.Children.Count < 2)
                 throw new Exception("Unexpected augment portrait count");
             badge.Margin = new Thickness(5, 0, 5, 0);
             augPreview.Children.Add(badge);

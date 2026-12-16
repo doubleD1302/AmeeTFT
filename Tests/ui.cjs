@@ -342,6 +342,7 @@ const { chromium } = require("playwright-core"),
     await p.selectOption("#rarity", "Gold");
     await shots("aug");
     await p.locator(".tile").first().click();
+    assert((await p.locator(".auglink").count())>0, "Augment has no related compositions");
     await p.locator('[data-a^="compare:"]').click();
     await hit("analyse");
     assert((await p.locator("#answer").innerText()).length > 50);

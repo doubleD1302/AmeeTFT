@@ -1,4 +1,5 @@
 import { boardAdvice, overlaySteps, roadmap } from "./roadmap.js";
+import { augmentFits } from "./augment-fit.js";
 import { esc as h, styleName, tierOrder, validate, makeTeam, activeTraits, teamLevel, suggestedAugments, beachInstruments, instrumentSettings } from "./core.js";
 import { coachPage, coachEvent, coachInput, coachTab } from "./coach.js";
 import { beginGuide } from "./studio.js";
@@ -835,7 +836,7 @@ function auglist() {
 }
 function auginfo(i) {
   const a = A[i],
-    matches = C.filter((c) => c.links[i]);
+    matches = augmentFits(db).byAug[i].slice(0,8);
   selectedAug = i;
   show(
     '<div class="col"><div class="flex">' +
@@ -849,23 +850,23 @@ function auginfo(i) {
       " · " +
       a.rounds.join(" / ") +
       "</small></div>" +
-      (view === "aug" ? rank(a.tier) : "") +
+      rank(a.tier) +
       "</div><p>" +
       h(a.desc) +
       "</p>" + (view === "aug" ? "<small>Hạng chung từ MetaTFT · Mùa 19</small>" : "") +
       btn("compare:" + i, "Đưa vào phần so sánh", "coach") +
       "<h3>Đội hình liên quan · " +
       matches.length +
-      "</h3><small>Gợi ý theo tộc hệ và lối chơi do ứng dụng tổng hợp.</small>" +
+      "</h3><small>AmeeTFT gợi ý theo hiệu ứng lõi, trang bị và cách xây dựng đội hình.</small>" +
       matches
-        .map((c) =>
+        .map(({c, carry, reason}) =>
           btn(
             "select:" + c.id,
-            portrait(c.ids[0], 36) +
+            portrait(carry, 36) +
               '<span class="grow">' +
               h(c.n) +
               "</span><small>" +
-              h(c.links[i]) +
+              h(reason) +
               "</small>",
             "",
             "auglink",
@@ -1181,6 +1182,10 @@ function settings() {
     btn("source:riot", "Riot Games") +
     '</div></div><div class="card"><small>AmeeTFT isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</small></div></div></div>'
   );
+}
+function overlayLibrary() {
+  const { byComp } = augmentFits(db);
+  return C.map(c => ({ ...pinPayload(c, -1), affinity: byComp[c.id] }));
 }
 function pinPayload(c, idx, custom = false) {
   const base = custom ? C.find(v => v.id === draft.base) : c;
@@ -1637,7 +1642,7 @@ function applyCatalog(data) {
   variation = -1;
   initCommands();
   render();
-  send("preparePin", {library: C.map(c => pinPayload(c, -1))});
+  send("preparePin", {library: overlayLibrary()});
 }
 async function boot() {
   send("ready");
@@ -1674,7 +1679,7 @@ async function boot() {
   commands = initCommands();
   document.body.classList.toggle("compact-nav", !!S.compactNav);
   render();
-  if (bridge) send("preparePin",{library:C.map(c=>pinPayload(c,-1))});
+  if (bridge) send("preparePin",{library:overlayLibrary()});
   send("loaded");
 }
 boot().catch((e) => ($("#page").textContent = "Không mở được dữ liệu. " + e.message));

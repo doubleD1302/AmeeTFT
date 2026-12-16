@@ -1,6 +1,6 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.17.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
+**Bản thử nghiệm 0.17.1 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
 
 **Khi chưa ghim bài**, bảng **Gợi ý đội hình** ở góc trên trái đưa ra hai hướng chơi. Bảng chỉ hiện trong trận khi bạn đang mở cửa sổ TFT. Bấm **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện.
 
@@ -92,7 +92,8 @@ Bảng đi chợ tự mở trong trận thường khi nhận diện vòng 2-4, 3
 - Rê vào tướng hoặc ô đồ trong bảng rồi bấm **Alt + D**. Chọn số sao đang có hoặc món đang mang. App làm mờ tướng khi đủ mục tiêu 2 hoặc 3 sao và làm mờ ô đồ khi xác nhận món chính hoặc món thay thế. Tiến độ đặt lại khi sang trận mới.
 - Bấm **Cấp** để chọn sơ đồ hoặc bật đọc cấp tự động. Số màu vàng đánh dấu cấp của đội hình chính. Màu xanh ngọc cho biết cấp đang xem. Khi HUD ẩn số cấp, bảng giữ cấp đọc được gần nhất.
 - Trong cửa hàng, tướng còn cần mua được đánh dấu bằng một khung tĩnh có logo AmeeTFT ở góc trên bên phải. Bảng cần đọc được tên và xác định được viền ô. Nếu cửa hàng bị che, dấu có thể xuất hiện muộn hoặc biến mất.
-- Ở mép dưới mỗi thẻ nâng cấp, AmeeTFT hiện hạng của lõi và tối đa hai chân dung chủ lực. Nếu bài đang ghim phù hợp, chân dung của bài đó đứng đầu. Lõi chưa có bài liên kết chỉ hiện hạng. Khi tên trên thẻ khó đọc, nhấn **Alt + A** rồi **Alt + 1 / 2 / 3** để tìm tên tiếng Việt hoặc tiếng Anh trong toàn bộ danh mục.
+- Ở mép dưới mỗi thẻ nâng cấp đã nhận diện, AmeeTFT hiện hạng của lõi và một hoặc hai chân dung chủ lực. Nếu bài đang ghim phù hợp, chân dung của bài đó đứng đầu. Lõi tướng chỉ gợi ý bài dùng đúng lõi đó. Với lõi đa dụng, ứng dụng ưu tiên bài mạnh và các tướng đang bán khi chưa ghim.
+- Khi thiếu nhãn, nhấn **Alt + A** để giữ các ô đã đọc được, rồi **Alt + 1 / 2 / 3** để tra riêng ô cần sửa theo tên Việt hoặc Anh. Nhấn **Alt + A** lần nữa để tiếp tục nhận diện tự động.
 
 ## Phím tắt
 

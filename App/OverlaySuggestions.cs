@@ -35,16 +35,6 @@ sealed partial class OverlayManager
 
     void BuildRoutes()
     {
-        var items = data.GetProperty("items").EnumerateObject()
-            .Where(i => Recipe(i.Value) is {Length:2}).Select(i => (i.Name, Label:i.Value.GetProperty("n").GetString()!)).ToArray();
-        var augments = data.GetProperty("augs").EnumerateObject().Select(a =>
-        {
-            var desc = a.Value.GetProperty("desc").GetString()!;
-            var gifts = items.Where(i => desc.Contains(i.Label,StringComparison.OrdinalIgnoreCase)).Select(i=>i.Name).ToArray();
-            bool economy = a.Value.GetProperty("tags").EnumerateArray().Any(t=>t.GetString()=="econ");
-            return (a.Name,gifts,Roll:economy && desc.Contains("lượt đổi",StringComparison.OrdinalIgnoreCase),
-                Level:economy && (desc.Contains(" XP") || desc.Contains("kinh nghiệm",StringComparison.OrdinalIgnoreCase)));
-        }).ToArray();
         routes = data.GetProperty("comps").EnumerateArray().Where(c=>library.ContainsKey(c.GetProperty("id").GetString()!)).Select(c =>
         {
             string id = c.GetProperty("id").GetString()!, style = c.GetProperty("style").GetString()!;
@@ -52,13 +42,7 @@ sealed partial class OverlayManager
             var core = c.GetProperty("ids").EnumerateArray().Select(u=>u.GetString()!).ToArray();
             var boards = guide.GetProperty("boards").EnumerateArray().ToDictionary(b=>b.GetProperty("lv").GetInt32(),
                 b=>b.GetProperty("cells").EnumerateArray().Where(cell=>cell.ValueKind==JsonValueKind.Object).Select(UnitId).ToArray());
-            var gear = c.GetProperty("gear").EnumerateObject().SelectMany(row=>row.Value.EnumerateArray()).Select(v=>v.GetString()!).ToHashSet();
-            var affinity = c.GetProperty("links").EnumerateObject().ToDictionary(l=>l.Name,l=>l.Value.GetString()!.StartsWith("Giáo án") ? 3 : 6);
-            foreach (var a in augments)
-            {
-                if (a.gifts.Any(gear.Contains)) affinity.TryAdd(a.Name,5);
-                if (a.Roll && style.StartsWith("lvl") || a.Level && style.StartsWith("Fast")) affinity.TryAdd(a.Name,2);
-            }
+            var affinity = guide.GetProperty("affinity").EnumerateObject().ToDictionary(a=>a.Name,a=>a.Value.GetInt32());
             return new Route(id,c.GetProperty("n").GetString()!,c.GetProperty("tier").GetString()!,
                 guide.TryGetProperty("carry",out var carry) ? carry.GetString()! : core[0],
                 c.GetProperty("hero").GetString(),c.GetProperty("situational").GetBoolean(),style,core,boards,affinity);
@@ -87,11 +71,14 @@ sealed partial class OverlayManager
 
     IEnumerable<Suggestion> RankRoutes(string augment)
     {
-        var stock = offers.CountBy(n=>n).ToDictionary();
+        var stock = Scouting ? offers.CountBy(n=>n).ToDictionary() : [];
         foreach (var route in routes)
         {
             bool unlock = route.Hero == augment;
-            if (!unlock && (route.Hero!=null || route.Conditional || RankPoints(route.Tier)<3)) continue;
+            int fit = route.Affinity.GetValueOrDefault(augment);
+            if (augment.Length==0 ? route.Hero!=null || route.Conditional || RankPoints(route.Tier)<3 : fit==0) continue;
+            int score = RankPoints(route.Tier)*2 + fit*3 + (unlock ? 12 : 0);
+            if (stock.Count==0) { yield return new(route,[],score); continue; }
             var weights = new Dictionary<string,(string Id,int Points)>();
             void Add(string unit,int points)
             {
@@ -103,13 +90,15 @@ sealed partial class OverlayManager
             foreach (var unit in route.Core) Add(unit,unit==route.Carry ? 6 : 3);
             if (levels.Level>0 && route.Boards.TryGetValue(levels.Level,out var current))
                 foreach (var unit in current) Add(unit,4);
-            int fit = route.Affinity.GetValueOrDefault(augment);
             var buys = weights.OrderByDescending(x=>x.Value.Points+stock[x.Key]-1).Take(2).ToArray();
-            int score = RankPoints(route.Tier)*2 + buys.Sum(u=>u.Value.Points+Math.Min(stock[u.Key]-1,2))
-                + fit*3 + (unlock ? 12 : 0);
+            score += buys.Sum(u=>u.Value.Points+Math.Min(stock[u.Key]-1,2));
             yield return new(route,buys.Select(u=>u.Value.Id).ToArray(),score);
         }
     }
+
+    IEnumerable<Suggestion> RankedAugmentRoutes(string augment) => RankRoutes(augment)
+        .OrderByDescending(s=>!Scouting && Ready && s.Route.Id==comp)
+        .ThenByDescending(s=>s.Score).DistinctBy(s=>UnitName(s.Route.Carry)).Take(2);
 
     string? BestAugment(IEnumerable<string?> choices)
     {
@@ -129,6 +118,7 @@ sealed partial class OverlayManager
     void TestSuggestions()
     {
         if (!Scouting || suggestions.Length!=2) throw new Exception("Missing unpinned suggestions");
+        TestAugmentBadges("open");
         AcceptLevel(3); AcceptLevel(3);
         AcceptRound(14); AcceptRound(14);
         ObserveOffers(["varus","gnar","katarina","lux","annie"]);
@@ -164,8 +154,7 @@ sealed partial class OverlayManager
         {
             suggestionKey = key;
             preferredAugment = BestAugment(choices) ?? "";
-            var ordered = RankRoutes(preferredAugment).OrderByDescending(s=>s.Score).ToArray();
-            suggestions = ordered.DistinctBy(s=>UnitName(s.Route.Carry)).Take(2).ToArray();
+            suggestions = RankedAugmentRoutes(preferredAugment).ToArray();
             suggestedBuys.Clear();
             if (preferredAugment.Length==0)
                 foreach (var unit in suggestions.SelectMany(s=>s.Buys).Select(id=>ShopName(UnitName(id))).Distinct().Take(3))

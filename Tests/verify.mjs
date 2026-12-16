@@ -1,4 +1,5 @@
 import { boardAdvice, overlaySteps, roadmap } from "../App/www/roadmap.js";
+import { augmentFits } from "../App/www/augment-fit.js";
 import { swapsFor } from "../App/www/flex.js";
 import { compCore, compRequirements, groupComps } from "../App/www/comps.js";
 import fs from "node:fs";
@@ -8,6 +9,23 @@ import { suggestedObjects, adjacent } from "../App/www/positions.js";
 import { classify, explain } from "../App/www/coach.js";
 import { pinBoards, progression, chosen, lineup } from "../App/www/levels.js";
 const d = JSON.parse(fs.readFileSync(process.env.NHIPCO_OUT || "App/www/data/catalog.json", "utf8"));
+const {byAug, byComp} = augmentFits(d);
+for (const [id,a] of Object.entries(d.augs)) {
+  assert.match(a.tier,/^[SABCD]$/,id);
+  assert(byAug[id].length, "Missing team recommendations for "+id);
+  for (const {c,carry,reason,score} of byAug[id]) {
+    assert.equal(byComp[c.id][id], score);
+    assert(score>0 && reason && !reason.includes("undefined") && c.ids.includes(carry));
+    if (c.hero || id.endsWith("_HeroAugment")) assert.equal(c.hero,id);
+    if (id.endsWith("Heartsteel_SmallSquad")) {
+      const n=c.ids.filter(u=>d.units[u].traits.includes("DA_Heartsteel19")).length;
+      assert(n>0 && n<3);
+    }
+    if (id==="DA_DuplicatorDeal") assert(!c.stars.length);
+    if (id==="DA_19_HundredPercentChanceOfSlay") assert(c.ids.includes("DA_Kaisa19") && c.ids.includes("DA_Evelynn19"));
+  }
+}
+console.log("Augments with tier and teams",Object.keys(byAug).length);
 const beach = "DA_OceanSong19";
 const beachUnits = Object.keys(d.units).filter(id => d.units[id].traits.includes(beach));
 const cell = (u, stars = 2, items = []) => ({ u, stars, items });

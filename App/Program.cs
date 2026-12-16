@@ -162,7 +162,7 @@ sealed partial class Shell : Window
         core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         core.WebMessageReceived += Message;
         core.Navigate(Origin + "index.html");
-        if (smoke) { await Task.Delay(25000); if (IsLoaded) Application.Current.Shutdown(9); }
+        if (smoke) { await Task.Delay(Environment.GetEnvironmentVariable("AMEE_AUGMENT_AUDIT")=="1" ? 90000 : 25000); if (IsLoaded) Application.Current.Shutdown(9); }
     }
     public void Post(object m) { if (IsLoaded) browser.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(m)); }
     void Toast(string s) => Post(new { type = "toast", message = s });

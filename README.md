@@ -8,7 +8,11 @@ Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc 
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
 
-## Overlay 0.17.0
+## Overlay 0.17.1
+
+Danh mục có 361 lõi với hạng S–D. Thư viện và overlay dùng chung quy tắc chọn đội hình trong `App/www/augment-fit.js`. Hạng lấy từ bảng MetaTFT. AmeeTFT tự gợi ý bài dựa trên hiệu ứng lõi, tộc hệ, trang bị và lối chơi.
+
+Đặt biến môi trường `AMEE_AUGMENT_AUDIT=1` khi chạy `--smoke` để thử nhận diện tên và biểu tượng thu phóng trên dữ liệu mô phỏng. Hai báo cáo `badges-open.tsv` và `badges-pinned.tsv` kiểm tra hạng và chân dung thực tế của từng nhãn.
 
 Khi chưa ghim bài, [bảng gợi ý](HUONG_DAN.md) so sánh các hướng chơi theo cấp và tướng đang bán. Bảng đánh dấu tướng nên bắt và đề xuất một lõi khi có lựa chọn. Bộ nhận diện kết hợp tên và biểu tượng, dùng mốc vòng để phân biệt các biến thể trùng ảnh.
 

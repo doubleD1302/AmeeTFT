@@ -139,16 +139,20 @@ sealed partial class OverlayManager
                     if (levels.Pending) levelScan.Next = 0;
                 });
         }
-        if (Scouting || visible && Ready)
+        // Round information also disambiguates shared augment artwork with the board hidden.
+        if (Scouting || Ready)
         {
             StartScan(roundScan, w, h, 510,
                 (window, ocr) => ocr.ReadRegion(window, w/4, 0, w*37/100, h*8/100, w <= 1800 ? 2 : 1),
                 words =>
                 {
-                    if (!visible && !Scouting) return;
+                    if (!Ready && !Scouting) return;
                     ObserveRoundHud(words, w, h);
                     if (roundReads > 0) roundScan.Next = 0;
                 });
+        }
+        if (Scouting || visible && Ready)
+        {
             StartScan<(ShopCapture? Image, LevelReader.HudWord[][] Words)>(shopScan, w, h, 340, async (window, ocr) =>
             {
                 int x = w * 12 / 100, y = h * 77 / 100, width = w * 82 / 100, height = h - y;
@@ -166,8 +170,9 @@ sealed partial class OverlayManager
         {
             int delay = augmentTracker.Active ? 450 : shopNamesOnScreen < 2 ? 800 : 1800;
             string stage = AugmentStage;
+            bool retry=augmentTracker.NeedsRetry;
             StartScan(augmentScan, w, h, delay,
-                (window, ocr) => ReadAugmentHud(window,ocr,vision,w,h,stage),
+                (window, ocr) => ReadAugmentHud(window,ocr,vision,w,h,stage,retry),
                 read => ShowAugmentMarks(read,w));
         }
     }
@@ -197,6 +202,8 @@ sealed partial class OverlayManager
         if (xp.IsEmpty || !new Rect(xp.X, xp.Y, xp.Width, xp.Height).Contains(245,996)) throw new Exception("Level region above XP button");
         var testReader=new LevelReader();
         TestAugmentReader();
+        if (Environment.GetEnvironmentVariable("AMEE_AUGMENT_AUDIT")=="1")
+            await AuditAugments(testReader);
         if (Environment.GetEnvironmentVariable("AMEE_CARDS_FIXTURE") is { Length: > 0 } cards)
         {
             // 1398 x 872 crop of a 1920 x 1200 game window, captured at 125% Windows scaling.
@@ -211,6 +218,9 @@ sealed partial class OverlayManager
             new FormatConvertedBitmap(shot,PixelFormats.Bgra32,null,0).CopyPixels(image,width*4,0);
             var vision = augmentVision!;
             var icons = await Task.Run(()=>ReadIcons(vision,image,width,264,188,1920,1200,"2-1"));
+            var retry = await Task.Run(()=>ReadCardPixels(testReader,vision,image,264,188,width,1920,1200,"2-1",true));
+            if (!ResolveCards(retry,1920,out _).Select(m=>m.Name).SequenceEqual(hits.Select(m=>m.Name)))
+                throw new Exception("Failed to recover separate augment titles");
             var visualResult = string.Join(", ",icons.Select(m=>m.Name));
             System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root,"icon-check.txt"),$"{vision.Count} templates, {visualResult}");
             if (vision.Count!=data.GetProperty("augs").EnumerateObject().Count() ||

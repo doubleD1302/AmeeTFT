@@ -13,7 +13,17 @@ sealed partial class OverlayManager
     readonly AugmentTracker augmentTracker = new();
     string augmentLayout = "";
 
-    static string AugmentKey(string text) => string.Concat(Norm(text).Where(c => char.IsAsciiLetterOrDigit(c) || c == '+'));
+    static string AugmentKey(string text)
+    {
+        var key=string.Concat(Norm(text).Where(c => char.IsAsciiLetterOrDigit(c) || c == '+'));
+        int end=key.TrimEnd('+').Length;
+        // Windows OCR often reads the roman numeral in "II+" as "11+".
+        int start=end;
+        while (start>0 && key[start-1] is '1' or 'i' or 'l') start--;
+        if (end-start is 2 or 3 && key.AsSpan(start,end-start).Contains('1'))
+            return key[..start]+new string('i',end-start)+key[end..];
+        return key;
+    }
 
     Dictionary<string, List<string>> AugmentNames()
     {
@@ -42,23 +52,8 @@ sealed partial class OverlayManager
     const int AugmentIconSize = 22, AugmentGap = 3, AugmentPadding = 3;
     const int AugmentHeight = AugmentIconSize + 2 * (AugmentPadding + 1);
 
-    string[] AugmentCarries(string augment)
-    {
-        if (Scouting)
-            return RankRoutes(augment).Where(s=>s.Route.Affinity.ContainsKey(augment))
-                .OrderByDescending(s=>s.Score).Select(s=>s.Route.Carry).DistinctBy(UnitName).Take(2).ToArray();
-        const string tiers = "SABCD–";
-        var units = data.GetProperty("units");
-        var rows = data.GetProperty("comps").EnumerateArray();
-        return rows.Where(c => c.GetProperty("links").TryGetProperty(augment, out _))
-            .OrderByDescending(c => c.GetProperty("id").GetString() == comp)
-            .ThenBy(c => tiers.IndexOf(c.GetProperty("tier").GetString()!, StringComparison.Ordinal))
-            .ThenByDescending(c => c.GetProperty("count").GetInt32())
-            .Select(c => library.TryGetValue(c.GetProperty("id").GetString()!, out var pin) &&
-                pin.TryGetProperty("carry", out var carry) ? carry.GetString()! : c.GetProperty("ids")[0].GetString()!)
-            .DistinctBy(id => units.GetProperty(id).GetProperty("n").GetString())
-            .Take(2).ToArray();
-    }
+    string[] AugmentCarries(string augment) => RankedAugmentRoutes(augment)
+        .Select(s=>s.Route.Carry).ToArray();
 
     Border AugmentCard(string id)
     {
@@ -119,7 +114,7 @@ sealed partial class OverlayManager
         return best <= limit && next - best >= (best > 1 ? 2 : 1) ? (match, best) : ("", 0);
     }
 
-    readonly record struct AugmentHit(int Slot, string Name, double X, double Y);
+    readonly record struct AugmentHit(int Slot, string Name, double X, double Y, bool Exact=false);
     AugmentHit[] FindAugmentCards(HudWord[][] words, int pixelWidth)
     {
         augmentNames ??= AugmentNames();
@@ -176,7 +171,7 @@ sealed partial class OverlayManager
                     ids = ids.Where(id => augs.GetProperty(id).GetProperty("rarity").GetString() == rarities[0]).ToList();
                 if (ids.Count != 1) continue;
             }
-            hits.Add(new(m.Slot, ids[0], m.Box.Left + m.Box.Width / 2, m.Box.Top + m.Box.Height / 2));
+            hits.Add(new(m.Slot, ids[0], m.Box.Left + m.Box.Width / 2, m.Box.Top + m.Box.Height / 2, m.Errors==0));
         }
         return hits.ToArray();
     }
@@ -185,18 +180,32 @@ sealed partial class OverlayManager
     {
         public readonly string?[] Names = new string?[3];
         readonly int[] misses = new int[3];
+        AugmentHit pending;
+        public bool NeedsRetry => Active && (Names.Contains(null) || misses.Any(n=>n>0));
         public double Pitch, TitleY, Center;
         public bool Active => Pitch > 0;
         public void Clear()
         {
             Array.Clear(Names);
             Array.Clear(misses);
+            pending=default;
             Pitch = 0;
         }
 
-        public void Observe(AugmentHit[] hits, int width, double confirmedPitch = 0)
+        public void Observe(AugmentHit[] hits, int width, double confirmedPitch = 0, double expectedPitch = 0)
         {
-            // A single title is too weak unless its artwork independently confirms it.
+            // A single title needs either corroborating artwork or two stable observations.
+            if (!Active && hits.Length==1 && confirmedPitch==0)
+            {
+                var hit=hits[0];
+                bool same=hit.Slot==pending.Slot && hit.Name==pending.Name &&
+                    Math.Abs(hit.X-pending.X)<width*.01 && Math.Abs(hit.Y-pending.Y)<width*.01;
+                pending=hit;
+                double spacing=expectedPitch>0 ? expectedPitch : width*.25;
+                if (!same || Math.Abs(hit.X-width*.5-(hit.Slot-1)*spacing)>spacing*.14) return;
+                confirmedPitch=spacing;
+            }
+            else pending=default;
             if (!Active && hits.Length==1 && confirmedPitch>0)
             {
                 Pitch = confirmedPitch;
@@ -270,6 +279,9 @@ sealed partial class OverlayManager
         var tracker = new AugmentTracker();
         tracker.Observe([hits[0]],1920);
         if (tracker.Active) throw new Exception("Single title triggered overlay");
+        tracker.Observe([hits[0]],1920);
+        if (!tracker.Active || tracker.Names[0]!=hits[0].Name) throw new Exception("Stable single title lost");
+        tracker.Clear();
         tracker.Observe(hits,1920);
         tracker.Observe([hits[0],hits[2]],1920);
         tracker.Observe([],1920);
@@ -296,19 +308,44 @@ sealed partial class OverlayManager
         return hits.ToArray();
     }
 
-    static async Task<CardRead> ReadAugmentHud(IntPtr window,LevelReader ocr,AugmentVision vision,int w,int h,string stage)
+    static async Task<CardRead> ReadAugmentHud(IntPtr window,LevelReader ocr,AugmentVision vision,int w,int h,string stage,bool retry)
     {
-        int x=w/8, y=h/4, width=w*3/4, top=h*43/100, height=h*54/100-y;
+        int x=w/8, y=h/4, width=w*3/4, height=h*54/100-y;
         var pixels=LevelReader.CaptureVisible(window,x,y,width,height);
         if (pixels==null) return new([],[]);
+        return await ReadCardPixels(ocr,vision,pixels,x,y,width,w,h,stage,retry);
+    }
+
+    static async Task<CardRead> ReadCardPixels(LevelReader ocr,AugmentVision vision,byte[] pixels,
+        int x,int y,int width,int w,int h,string stage,bool retry)
+    {
+        int top=h*(retry ? 46 : 43)/100, height=h*54/100-y;
         var icons=ReadIcons(vision,pixels,width,x,y,w,h,stage);
         HudWord[][] words=[];
         if (!ocr.Unavailable)
         {
             try
             {
-                words = await ocr.ReadRegionPixels(pixels[((top-y)*width*4)..],x,top,width,
-                    height-(top-y),w<=1750 ? 2 : 1);
+                if (!retry)
+                    words = await ocr.ReadRegionPixels(pixels[((top-y)*width*4)..],x,top,width,
+                        height-(top-y),w<=1750 ? 2 : 1);
+                else
+                {
+                    // Isolate each title so neighbouring words cannot merge across the gutters.
+                    double pitch=Math.Min(w*.25,h*.398);
+                    int strip=(int)(pitch*.78), rows=height-(top-y);
+                    var region=new byte[strip*rows*4];
+                    var lines=new List<HudWord[]>();
+                    for (int slot=0;slot<3;slot++)
+                    {
+                        int left=(int)(w*.5+(slot-1)*pitch)-strip/2;
+                        if (left<x || left+strip>x+width) continue;
+                        for (int row=0;row<rows;row++)
+                            Buffer.BlockCopy(pixels,((row+top-y)*width+left-x)*4,region,row*strip*4,strip*4);
+                        lines.AddRange(await ocr.ReadRegionPixels(region,left,top,strip,rows,h<1000 ? 3 : 2));
+                    }
+                    words=lines.ToArray();
+                }
             }
             catch (System.Runtime.InteropServices.COMException) { /* Keep the independent icon results. */ }
         }
@@ -319,7 +356,20 @@ sealed partial class OverlayManager
     {
         var titles=FindAugmentCards(read.Words,pixelWidth);
         corroborated=titles.Any(t=>read.Icons.Any(icon=>icon.Slot==t.Slot && icon.Name==t.Name));
-        return titles.Concat(read.Icons).DistinctBy(h=>h.Slot).OrderBy(h=>h.Slot).ToArray();
+        var result=new List<AugmentHit>();
+        bool FitsRound(string id) => data.GetProperty("augs").GetProperty(id).GetProperty("rounds")
+            .EnumerateArray().Any(r=>r.GetString()==AugmentStage);
+        for (int slot=0;slot<3;slot++)
+        {
+            var text=titles.FirstOrDefault(t=>t.Slot==slot);
+            var icon=read.Icons.FirstOrDefault(t=>t.Slot==slot);
+            if (text.Name==null && icon.Name==null) continue;
+            if (icon.Name!=null && (text.Name==null || !text.Exact ||
+                text.Name!=icon.Name && !FitsRound(text.Name) && FitsRound(icon.Name)))
+                result.Add(icon);
+            else result.Add(text);
+        }
+        return result.ToArray();
     }
 
     void ShowAugmentMarks(CardRead read, int pixelWidth)
@@ -328,7 +378,9 @@ sealed partial class OverlayManager
         var before = string.Join("|", augmentTracker.Names);
         var hits=ResolveCards(read,pixelWidth,out bool confirmed);
         double pitch=Math.Min(pixelWidth*.25,frame.Height/frame.Width*pixelWidth*.398);
-        augmentTracker.Observe(hits,pixelWidth,confirmed ? pitch : 0);
+        if (hits.Length==1 && !confirmed && Math.Abs(hits[0].Y*frame.Width/pixelWidth/frame.Height-.506)>.037)
+            hits=[];
+        augmentTracker.Observe(hits,pixelWidth,confirmed ? pitch : 0,pitch);
         if (before != string.Join("|",augmentTracker.Names))
         {
             if (augmentTracker.Active) shopMarks.Hide();

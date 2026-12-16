@@ -43,6 +43,7 @@ sealed partial class OverlayManager
         roundCandidate = roundReads = 0;
         detectedRound = value;
         if (Scouting || !Ready) { RefreshSuggestions(); return; }
+        if (!visible) return;
         SetCarousel(CarouselRound);
         SetStage();
         DrawTips();
