@@ -1,0 +1,12 @@
+{
+  "name": "nhip-co-tft",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node Tests/verify.mjs && node Tests/ui.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0",
+    "prettier": "3.6.2"
+  }
+}

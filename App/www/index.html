@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'"
+    />
+    <title>AmeeTFT</title>
+    <link rel="icon" href="brand/amee.png" />
+    <link rel="stylesheet" href="fonts/type.css" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tierlist.css" />
+    <link rel="stylesheet" href="guide.css" />
+    <link rel="stylesheet" href="amee.css" />
+  </head>
+  <body>
+    <aside id="rail"></aside>
+    <main>
+      <header id="top"></header>
+      <div id="page">Đang mở thư viện…</div>
+    </main>
+    <dialog id="modal"></dialog>
+    <dialog id="command" aria-label="Tìm hoặc chuyển nhanh">
+      <div class="command-input-row">
+        <input id="commandInput" type="search" role="combobox" aria-label="Tìm đội hình, tướng, đồ hoặc thao tác"
+          aria-controls="commandResults" aria-expanded="true" aria-autocomplete="list"
+          autocomplete="off" spellcheck="false" placeholder="Tìm đội hình, tướng, đồ hoặc thao tác…">
+        <button type="button" id="commandClose" aria-label="Đóng bảng lệnh"><kbd>Esc</kbd></button>
+      </div>
+      <div id="commandResults" role="listbox" aria-label="Kết quả tìm kiếm"></div>
+      <p id="commandEmpty" hidden>Không tìm thấy kết quả.</p>
+      <footer class="command-hints"><span><kbd>↑</kbd> <kbd>↓</kbd> Di chuyển</span><span><kbd>Enter</kbd> Mở</span></footer>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

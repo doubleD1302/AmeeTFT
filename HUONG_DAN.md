@@ -1,0 +1,116 @@
+# AmeeTFT cho Windows
+
+**Bản thử nghiệm 0.12.0 · Mùa 19 · Bản vá 19.2 · 16/12/2026**
+
+**Đã ghim bài thì vào trận bảng sẽ tự mở**, mặc định thu gọn ở góc trên trái. Khi chưa ghim, bạn vẫn có nút **Tất cả đội hình** ở góc trên phải. Nút và các bảng chỉ hiện khi TFT đang ở trong trận và đang được chọn.
+
+Bấm **Tất cả đội hình** trên bảng trong trận để mở thư viện AmeeTFT. Chọn bài rồi bấm **Ghim bài** hoặc **Bỏ ghim**. Trên bảng trong trận, **Sơ đồ** mở vị trí tướng và tộc hệ, **Gọn** thu về hàng tướng. **Alt + Q** ẩn hoặc hiện bảng, hoặc mở trình chọn nhanh khi chưa ghim.
+
+## Cài đặt và mở ứng dụng
+
+- Trên Windows 10 phiên bản 2004 trở lên hoặc Windows 11 x64, mở **AmeeTFT-Setup-0.12.0-win-x64.exe** trong **Release**. Chọn lối tắt trên màn hình nền và trong menu Start, rồi nhấn **Tiếp tục** và **Cài đặt**. Bộ cài có sẵn .NET. Nếu thiếu WebView2, máy cần kết nối Internet để tải từ Microsoft.
+- Mở **AmeeTFT** từ lối tắt. Cửa sổ mở toàn màn hình. Dùng nút thu nhỏ hoặc đóng ở góc phải.
+- Để cập nhật, đóng AmeeTFT rồi chạy bộ cài mới. Để gỡ, tìm **AmeeTFT** trong danh sách ứng dụng đã cài của Windows. Dữ liệu cá nhân được giữ tại `%LOCALAPPDATA%\NhipCoTFT`.
+- Nếu dùng bản chạy trực tiếp, mở **AmeeTFT.exe** trong **Release/AmeeTFT** và giữ nguyên thư mục www cùng các DLL cạnh tệp chạy. Bản này cần .NET 10 Desktop Runtime và Microsoft Edge WebView2 Runtime.
+
+## Đội hình, trang bị và nâng cấp
+
+- Nút bên trái tiêu đề thu gọn hoặc mở rộng thanh bên. Ứng dụng nhớ lựa chọn này. **Bảng trong trận** ở cuối thanh bên hiển thị hướng dẫn phím tắt và tên bài đang ghim.
+- **Đội hình** mở ở bảng hạng S đến D. Dấu – là chưa xếp hạng. Ảnh nhỏ ở góc chân dung cho biết lõi tướng cần có hoặc ấn cần để đạt mốc tộc hệ chính của bài tình huống. Rê chuột để xem tên, nguồn hạng và số mẫu. Bấm vào chân dung để mở giáo án.
+- Mỗi chủ lực có một nhóm, kể cả khi khác tộc hệ hoặc tướng phụ. Bài hạng cao nhất đại diện nhóm, ưu tiên bài có nhiều mẫu hơn khi đồng hạng. Mỗi biến thể giữ hạng và kết quả riêng. Đổi biến thể bên cạnh **Sơ đồ**, **Nâng cấp**, **Lộ trình**. Bấm **×** để thu giáo án.
+- Nhấn **Ctrl + F** để tìm theo nhiều từ khóa không dấu, ví dụ **kennen sam set** hoặc **jinx jazz**. Menu bên trái ô tìm cho phép giới hạn theo chủ lực, tướng, tộc hệ, trang bị hoặc lõi và ấn cần có. Dùng **↑ ↓** chọn gợi ý, **Enter** mở bài, **Esc** xóa từ khóa. Khi tìm đúng tên một biến thể, bảng hiển thị hạng của biến thể đó.
+- **Sơ đồ** đánh dấu cấp **Tròn form**. Ba sao trên tướng chỉ mục tiêu nâng sao, viền thể hiện giá vàng và đồ chính nằm trên chân dung. Cột chủ lực hiển thị tộc hệ và các lõi đề xuất. Bấm một giai đoạn dưới bàn để xem đội hình lúc đó.
+- Trong **Xây đội hình**, đạt 3 Beach Pop để chọn Lục Lạc, Gậy Mưa hoặc Bongos. Đạt 5 để chọn thêm Đàn Ukulele, Sáo Pan hoặc Trống Thép. Chọn ảnh tương ứng với nhạc cụ bạn nhận trong trận. Kéo thả nhạc cụ trên bàn hoặc bấm nhạc cụ rồi bấm ô đích. Có thể đổi chỗ với tướng và nhạc cụ khác. **Đặt lại vị trí** khôi phục gợi ý tự động. **Lưu bài** và **Xuất JSON** giữ cả loại nhạc cụ lẫn vị trí đã đặt.
+- **Đồ flex** và **Tạo tác** trong **Sơ đồ** liệt kê từng món thay thế theo tướng và cấp. Nhãn **Thay** dùng bộ ba món khác đúng một món so với bộ đề xuất. Nếu đang cầm hai món giống nhau, chỉ đổi một bản. Nhãn **Theo bài** dựa trên cặp tướng và món trong bài. **Theo tướng** dựa trên thống kê chung của tướng. **Theo vai trò** là gợi ý suy ra khi thiếu mẫu.
+- Trong **Sơ đồ**, bấm cặp tướng thay thế để xem thử đội hình và tộc hệ sau khi đổi. Bấm **Chỉnh đội hình này** để đưa sang bản nháp.
+- **Trang bị** có bảng xếp hạng riêng. Tìm theo tên món hoặc mảnh ghép, lọc theo loại và hạng. Bấm một món để xem công thức, tác dụng và số mẫu.
+- **Nâng cấp** có bảng xếp hạng riêng. Tìm theo tên Việt hoặc Anh, lọc theo vòng, độ hiếm và hạng. Thẻ Nâng cấp trong một giáo án chỉ liệt kê gợi ý cho bài đó.
+- **Tướng** chia theo giá vàng, cho phép tìm theo tên hoặc tộc hệ.
+
+Giao diện tham khảo [TFT Academy](https://tftacademy.com/tierlist/comps). Hạng bài và sơ đồ chính lấy từ [MetaTFT](https://www.metatft.com/comps) khi có dữ liệu. Phông chữ Anton và Barlow được đóng gói kèm giấy phép SIL OFL tại `www/fonts`.
+
+## Lộ trình và hạng tham khảo
+
+Mở **Lộ trình → Đấu thường** để xem từ vòng **2-1**. Bấm mốc để chuyển sang sơ đồ cấp tương ứng. Từng mốc ghi khung tướng, thay đổi so với mốc trước, cách dùng vàng, người giữ đồ và nâng cấp tham khảo nếu có. Đây là lộ trình do AmeeTFT tổng hợp. Thời điểm lên cấp có ghi **Mốc MetaTFT** khi có số liệu của chính bài đó. **Mốc gợi ý** dựa trên lối chơi. Có 65 bài với dữ liệu chi tiết và 3 bài dùng lịch tham khảo. Mẫu đội hình theo cấp được ghi nguồn riêng. Cỡ mẫu, kết quả và độ phổ biến từng biến thể có thể khác bài chính.
+
+- Bấm bóng đèn hoặc **Alt + R** để xem lộ trình trong trận. **Trước / Tiếp** chọn mốc, bấm nhãn vàng giữa hai nút để chuyển đội hình sang cấp đó. Lộ trình bắt đầu ở 2-1. Khi chưa đọc được vòng, bảng chọn mốc gần cấp mới nhất.
+- Hạng nâng cấp theo MetaTFT. Hạng trang bị được **AmeeTFT tính từ dữ liệu MetaTFT 19.2**. Chỉ so sánh các món cùng loại. Để giảm dao động, vị trí trung bình được tính thêm 1.000 mẫu có giá trị bằng trung bình có trọng số của nhóm. Sắp xếp từ thấp đến cao rồi chia hạng S, A, B, C, D theo mốc 10%, 35%, 70% và 90% trên dãy vị trí. Không xếp vật phẩm đặc biệt, mục dưới 1.000 mẫu hoặc nhóm dưới 4 mục. Dấu **–** chỉ mục chưa xếp hạng.
+- Các hạng phản ánh kết quả quan sát và có thể chịu ảnh hưởng của thời điểm ghép đồ, giá tướng và sức mạnh đội hình. So sánh vật phẩm theo vai trò người cầm trước khi nhìn hạng chung. Xem số mẫu và vị trí trung bình ở trang **Trang bị**.
+
+## Thử Thách Của Gà Máy
+
+Gà Máy và trận thường dùng chung thanh tướng, sơ đồ và nút gợi ý. Lời nhắc phù hợp với trận đang chơi được chọn tự động.
+
+- Dùng **Alt + ← / →** để xem từng cấp, **Alt + M** để xem bàn cờ và **Alt + R** để mở bóng đèn. Hướng dẫn PvE theo cấp đang xem, có thể đổi bằng **Alt + E**. Ứng dụng không đọc đợt quái đang chơi.
+- **Alt + A** và **Alt + 1 / 2 / 3** tra nâng cấp trong danh mục chung, không lọc theo mốc vòng của đấu thường. Có thể thiếu lõi riêng của chế độ này.
+- Đội hình, đồ và mục tiêu ba sao vẫn theo giáo án đã ghim. Không có dữ liệu xếp hạng riêng của Gà Máy. Các hạng đồ và lõi chỉ tham khảo theo PvP. Bảng Gà Máy dùng lời nhắc riêng và không áp lịch lên cấp PvP.
+
+## Thử trong hai phút
+
+1. Vào **Đội hình**, tìm “Qiyana” hoặc “ngoai dao”. Nhấn vào một bài để xem sơ đồ, mốc cấp, danh sách tướng và đồ. Menu bên phải cho phép đổi biến thể theo cấp. Nếu bài thiếu dữ liệu chi tiết, sơ đồ dựa trên tầm đánh.
+2. Trên trang **Nâng cấp**, bấm một lõi để xem mô tả, hạng chung và các đội hình liên quan. Chọn **Đưa vào phần so sánh** để đối chiếu tối đa ba lõi trước trận.
+3. Chọn **Chỉnh đội hình** để tạo bản nháp. Kéo thả đổi chỗ, chọn ô trống rồi thêm tướng, hoặc chọn tướng để chỉnh sao và đồ. Nhấn **Lưu bài** để giữ một bản riêng. Đội hình tự lưu trong lúc chỉnh là bản nháp. Dùng **Đã lưu** để tải lại bản đã đặt tên.
+4. Khi bảng đã ghim đang mở, AmeeTFT đọc tên tướng trong cửa hàng và hiện dấu xanh bên cạnh tên đã nhận diện và thuộc đội hình. Có thể dùng **Mã Đội** để xuất danh sách sang công cụ Chuẩn Bị Đội Hình của TFT.
+5. Chọn **Ghim đội hình** hoặc **Ghim bản nháp** rồi chuyển sang TFT ở chế độ **Cửa sổ không viền**. Bảng tự mở khi vào trận. Bảng mặc định khóa tương tác để nhấp xuyên qua. Sau khi sửa bài, ghim lại để cập nhật bảng nổi.
+
+## Xem đội hình theo cấp
+
+Mở **Sơ đồ** và bấm số cấp. Bạn có thể đổi biến thể ở menu ngay bên trên. Chọn **Ghim đội hình** để bắt đầu ở cấp đang xem. Bạn có thể thu nhỏ cửa sổ chính. Hãy để ứng dụng chạy trong suốt trận.
+
+- **Alt + Q** mở bảng hoặc đóng hẳn bảng trong trận hiện tại. Khi bạn chuyển tab, bảng đang mở sẽ ẩn và hiện lại nếu quay về cùng trận. Bảng tự mở lại ở trận kế tiếp nếu bài vẫn được ghim.
+- **Alt + M** chuyển giữa bảng tướng thu gọn và sơ đồ vị trí. Ba sao vàng phía trên chân dung đánh dấu mục tiêu cần nâng lên 3 sao theo bài reroll hoặc bản nháp. Biểu tượng ở cạnh dưới là bộ đồ đề xuất.
+- **Tự động** bật mặc định với bài có nhiều sơ đồ. Trong trận thường và Gà Máy, khi TFT đang có tiêu điểm và bảng ghim đang mở, Windows OCR đọc vùng hiển thị cấp ở góc dưới trái khoảng mỗi giây. Nếu đọc cùng một cấp hai lần liên tiếp, bảng chuyển sang cấp đó hoặc cấp gần nhất có sơ đồ. Bước nhảy nhiều cấp cần ba lần đọc. Dữ liệu cấp được đặt lại khi sang trận mới. Bảng giữ sơ đồ hiện tại khi không đọc được.
+- **Alt + T** bật hoặc tắt tự động. **Alt + ← / →** xem cấp khác trong 12 giây khi đã nhận diện được cấp. Tắt tự động để giữ cấp đã chọn. Mở khóa bằng **Alt + W** để dùng các nút trên bảng và trỏ vào món để đọc tên.
+- Nếu cấp sai hoặc bảng hiện **Alt + L**, đặt con trỏ vào chính giữa **số cấp của bạn** trong game rồi nhấn **Alt + L**, sau đó di chuột ra. Ứng dụng lưu vị trí tương đối để đọc riêng số cấp. Dùng **Thiết lập → Đặt lại vị trí** để xóa điểm đã căn. OCR có thể đọc sai khi đổi tỉ lệ giao diện hoặc HUD bị che. Nếu thiếu OCR, hãy dùng phím chuyển cấp thủ công.
+- Gợi ý tự mở khi vào trận và khi nhận ra mốc mới. Ứng dụng ưu tiên vòng đọc được trên HUD, dùng cấp đã xác nhận khi chưa đọc được vòng. Bấm mũi tên hoặc chấm để xem mốc khác. **A+** chỉnh cỡ chữ, **×** thu gọn. Rê chuột lên tướng hoặc đồ để xem chi tiết và phương án thay thế. Sơ đồ mở rộng có hàng tạo tác phù hợp theo tướng.
+- 68 bài đều có sơ đồ từ cấp 1 tới 10. 25 bài có thêm sơ đồ cấp 11. Nhãn **MetaTFT** dùng danh sách tướng theo cấp từ nguồn. Nhãn **Gợi ý AmeeTFT** dùng phương án tham khảo khi nguồn thiếu mẫu, cân nhắc giá, tộc hệ và đội hình lân cận. Các món giữ đồ là gợi ý phổ biến của tướng, có thể chưa đủ để ghép ở cấp đó. Bảng không nhận diện trang bị đang cầm trong trận.
+- Khi ghim bản nháp đã chỉnh từ giáo án, app thay sơ đồ tương ứng với số tướng của bản nháp và giữ lại các cấp khác của bài gốc. Bản nháp tạo mới hoàn toàn chỉ có một sơ đồ do bạn xếp.
+
+**Tiến độ trong trận**
+
+- Rê vào tướng hoặc ô đồ trong bảng rồi bấm **Alt + D**. Chọn số sao đang có hoặc món đang mang. App làm mờ tướng khi đủ mục tiêu 2 hoặc 3 sao và làm mờ ô đồ khi xác nhận món chính hoặc món thay thế. Tiến độ đặt lại khi sang trận mới.
+- Bấm **Cấp** trên overlay để chọn sơ đồ cấp hoặc bật đọc cấp tự động. Khi HUD đang ẩn số cấp, bảng giữ cấp đọc được gần nhất.
+- Màn chọn nâng cấp có nhãn tier và các bài liên kết nếu đọc được tên các lõi. Với lõi cho Ấn hoặc lõi ngẫu nhiên, gợi ý phụ thuộc vào phần thưởng thật.
+
+## Phím tắt
+
+Trong ứng dụng, dùng **Ctrl + K** để tìm bài, tướng, trang bị, nâng cấp hoặc thao tác. **Ctrl + F** đưa con trỏ vào ô tìm kiếm của màn đang xem. **Ctrl + 1–8** chuyển màn theo thứ tự trong bảng lệnh.
+
+| Phím | Thao tác |
+|---|---|
+| Alt + Q | Ẩn hoặc hiện bài đã ghim |
+| Alt + M | Thu gọn hoặc mở rộng bảng |
+| Alt + ← / → | Xem cấp khác |
+| Alt + T | Bật hoặc tắt tự đổi đội hình theo cấp |
+| Alt + L | Căn vùng đọc tại số cấp dưới con trỏ |
+| Alt + W | Mở khóa để kéo bảng, bấm lần nữa để khóa |
+| Alt + E | Chuyển mốc lộ trình hoặc giai đoạn Gà Máy |
+| Alt + R | Đóng hoặc mở bóng đèn và mốc cấp nếu có. Với ghi chú cá nhân, có thể đọc thành tiếng nếu có giọng Việt |
+| Alt + A | Mở hoặc đóng cả ba nhãn nâng cấp |
+| Alt + 1, 2, 3 | Tra cứu ô trái, giữa, phải khi nhãn đang mở |
+| Alt + C | Căn nhãn đang mở |
+
+**Gán nhãn thủ công khi OCR bỏ sót lõi.** Chọn vòng, nhập một phần tên Việt hoặc Anh, kiểm tra cả hậu tố + hoặc ++ rồi nhấn Enter. Nếu đổi riêng một lõi trong game, mở lại ô tương ứng để xóa nhãn cũ và gán nhãn mới. Esc hủy và để trống ô. Đổi vòng hoặc đóng ba nhãn sẽ xóa lựa chọn. Dùng **Alt + C** khi đang mở nhãn để chỉnh độ cao và khoảng cách. Các nhãn áp dụng cho bài gốc đã ghim. Khi sửa danh sách tướng của bản nháp, các gợi ý vẫn theo giáo án gốc.
+
+Nếu không thấy bảng, chọn chế độ cửa sổ không viền và xem trạng thái trong **Thiết lập**. Bản Windows này đọc cục bộ các mốc vào và thoát trận từ `%LOCALAPPDATA%\TFT\Saved\Logs\TFT.log` của TFTClient. Ứng dụng không sao chép hoặc gửi nội dung nhật ký. Nếu tệp thiếu, chưa ghi nhận vào trận hoặc định dạng thay đổi, overlay sẽ giữ trạng thái tắt. Chưa kiểm tra mọi cấu hình nhiều màn hình hoặc toàn màn hình độc quyền.
+
+## Huấn luyện
+
+- **Trước trận** cho phép chọn bài, thử các câu hỏi như “Cần ghép đồ gì?” hoặc “Nên roll ở cấp nào?” và so sánh ba lõi. Bộ phân loại văn bản tiếng Việt chạy cục bộ bằng TF-IDF và k láng giềng gần nhất. Lời giải dựa trên dữ liệu tra cứu và mẫu chuyên môn cho bảy chủ đề. Bản này chưa dùng mô hình ngôn ngữ sinh văn bản.
+- **Sau trận** cho phép mở ảnh PNG, JPEG, WebP hoặc video MP4, WebM có codec được hỗ trợ. Dừng tại khung cần phân tích rồi bấm **Đọc chữ trên ảnh**. Windows OCR thử đọc chữ và điền vòng. Kiểm tra lại rồi nhập vàng, máu, cấp và lõi nếu biết. Phần xem lại chưa nhận diện toàn bộ video hoặc cửa hàng từ ảnh đã lưu.
+- Chọn **Lưu vào nhật ký** để lưu bài tập và phần phân tích. Ảnh hoặc video gốc không được lưu trong cơ sở dữ liệu. Khi tự đồng bộ cấp, ảnh vùng HUD chỉ được xử lý trong bộ nhớ trên máy, không được lưu hoặc gửi đi. Ứng dụng không đọc bộ nhớ game hoặc thao tác thay người chơi.
+
+## Nguồn và giới hạn
+
+| Dữ liệu | Phạm vi bản thử |
+|---|---|
+| [Riot Data Dragon](https://developer.riotgames.com/docs/tft#data-dragon) | Bộ 16.24.1, 94 tướng, 50 tộc hệ, 170 vật phẩm và mô tả tiếng Việt. Vật phẩm bao gồm ấn, linh kiện và vật phẩm đặc biệt |
+| [MetaTFT Comps](https://www.metatft.com/comps) | Xếp hạng từ Bạch Kim trở lên. 68 bài được gom thành 42 nhóm. 65 bài có hạng và chi tiết, gồm 14 bài tình huống. 62 bàn có đủ vị trí, 3 bàn thiếu một ô mỗi bàn. 3 bài chưa xếp hạng thiếu sơ đồ. AmeeTFT gợi ý các ô còn thiếu. Có 1.028 mẫu theo cấp. Hạng chữ lấy trực tiếp từ MetaTFT cho từng bài. Hạng trung bình, Top 4 và Top 1 tính từ phân bố thứ hạng. |
+| [MetaTFT Augments](https://www.metatft.com/augments) | 361 hạng chuyên gia và danh mục bổ sung cho các lõi thiếu trong Data Dragon. Lọc vòng là lọc thời điểm xuất hiện. Không có hạng riêng từng vòng trong dữ liệu thu được |
+| Liên kết bài và lõi | Dữ liệu có 10 bài ghi rõ lõi tướng. Danh sách lõi theo bài trong phản hồi chi tiết thiếu mã lõi. AmeeTFT kết hợp lõi tướng, tộc hệ, nhu cầu trang bị và lối chơi thành 1.678 liên kết tham khảo. |
+
+Dữ liệu được lưu ngoại tuyến. Khi nguồn thay đổi, bản đang mở không tự tải dữ liệu mới. Ứng dụng tính tướng khác nhau, sao K/DA và ấn đã nhận diện khi xác định mốc tộc hệ. Bản thử chưa kiểm tra mọi giới hạn trang bị và điều kiện tộc hệ đặc biệt.
+
+Dữ liệu cá nhân lưu tại `%LOCALAPPDATA%\NhipCoTFT\desk.db`. Đóng app trước khi sao lưu tệp này. Các lỗi hệ thống nếu có nằm ở `errors.txt` trong cùng thư mục. Đây là bản thử cục bộ. Chưa xác minh quyền tái phân phối dữ liệu MetaTFT, chưa có phê duyệt phát hành từ Riot. Xem [chính sách TFT](https://developer.riotgames.com/docs/tft#game-policy) và [chính sách chung](https://developer.riotgames.com/policies/general) trước khi phân phối.
+
+AmeeTFT isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RootNamespace>TftDesk</RootNamespace>
+    <AssemblyName>AmeeTFT</AssemblyName>
+    <Product>AmeeTFT</Product>
+    <ApplicationIcon>www\brand\amee.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.12.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50"/>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.1"/>
+    <PackageReference Include="SQLitePCLRaw.bundle_winsqlite3" Version="2.1.11"/>
+    <Content Include="www\**\*" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>

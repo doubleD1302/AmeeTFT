@@ -1,0 +1,53 @@
+# AmeeTFT
+
+AmeeTFT là ứng dụng Windows tiếng Việt giúp người chơi Đấu Trường Chân Lý tìm đội hình, so sánh biến thể, xếp bàn và ghim hướng dẫn trong trận.
+
+**[Tải AmeeTFT 0.12.0 cho Windows x64](https://github.com/doubleD1302/AmeeTFT/releases/download/v0.12.0/AmeeTFT-Setup-0.12.0-win-x64.exe)** · [Ghi chú phát hành](https://github.com/doubleD1302/AmeeTFT/releases/tag/v0.12.0) · [Hướng dẫn sử dụng](HUONG_DAN.md) · [Kế hoạch](KE_HOACH_TFT_OVERLAY.md)
+
+Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc menu Start khi cài đặt. Nếu máy chưa có WebView2, hãy kết nối Internet để tải thành phần này từ Microsoft.
+
+![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
+
+## Cấu trúc
+
+- `App/Program.cs` khởi tạo WPF, WebView2, SQLite và Windows OCR. Trang nội bộ chỉ được nạp từ thư mục www. Bộ nhớ cá nhân và dữ liệu cấp ứng dụng được tách riêng.
+- `App/MatchPresence.cs` đọc mốc phiên và nhận diện Thử Thách Của Gà Máy từ TFT.log. `App/www/data/tockers.json` chứa gợi ý PvE dùng chung cho giao diện và overlay. `App/OverlayPanel.cs` dựng thẻ tướng, sao, đồ và bóng đèn.
+- `App/OverlayManager.cs` tạo cửa sổ nổi, điều khiển phím tắt, vị trí, khóa chuột và ba nhãn nâng cấp.
+- `App/LevelReader.cs` đọc cấp bằng Windows OCR. `App/OverlayLevel.cs` kiểm tra tín hiệu qua nhiều lần đọc và cập nhật bảng ghim.
+- `tools/flex.py` chuẩn hóa biến thể tướng và trang bị. `App/www/flex.js` chọn cặp thay thế theo đội hình từng cấp.
+- `App/OverlaySelector.cs` hiển thị các bài trong trận. `App/www/roadmap.js` dựng lộ trình từng bài từ 2-1. `tools/ratings.py` phân hạng tướng và trang bị theo nhóm.
+- `App/www` chứa giao diện tiếng Việt, bộ phân loại câu hỏi, luật dựng đội hình và danh mục ngoại tuyến. `data/catalog.json` là bộ dữ liệu đã chuẩn hóa. SQLite lưu bản nháp, bài đã lưu, nhật ký và thiết lập trên từng máy.
+- `App/www/positions.js` đặt nhạc cụ Beach Pop theo mốc 3 và 5. Sáu ảnh `img/beach-*.webp` dùng ngoại tuyến lấy từ [bảng nhạc cụ TFTClimb](https://www.tftclimb.com/en/cheatsheet/tft-beach-pop-instruments). Tên tiếng Việt đối chiếu với dữ liệu mùa 19. Lựa chọn của người dùng được lưu riêng với các ô tướng.
+- `tools` nhập dữ liệu và đóng gói. `Tests` kiểm tra danh mục, cơ chế coaching, mã đội và luồng người dùng.
+
+## Xây dựng và kiểm thử
+
+Dùng PowerShell tại thư mục dự án. Cần .NET 10 SDK, WebView2, Node.js 24, Chrome. Chỉ cần Python 3.10+ và requests nếu muốn cập nhật danh mục. Đóng bản đang chạy trước khi xuất lại.
+
+```powershell
+npm.cmd ci --ignore-scripts
+npm.cmd test
+.\tools\build.ps1
+```
+
+Lệnh build chạy lại kiểm thử rồi xuất bản Windows x64 phụ thuộc .NET Desktop Runtime vào Release. Kiểm thử cuối dùng chính tệp phát hành với hồ sơ tạm ở .cache/check, kiểm tra khởi động, SQLite, cờ nhấp xuyên chuột, dựng nhãn và thử OCR trên ảnh chữ tổng hợp. Kết quả OCR nằm trong ok.txt. Chạy thử trực tiếp trên máy chơi vẫn cần thiết để kiểm tra DPI, phím trùng, cửa sổ game và mức giảm FPS.
+
+## Đóng gói bộ cài Windows
+
+Chạy `.\tools\installer.ps1` bằng PowerShell với Inno Setup 6.4 trở lên. Nếu ISCC.exe nằm ngoài PATH và thư mục cài mặc định, truyền đường dẫn bằng `-Compiler`. Script chạy kiểm thử, xuất bản win-x64 kèm .NET và đóng gói tệp cài đặt vào Release. Lần đầu cần Internet để tải trình cài WebView2 của Microsoft. Script kiểm tra chữ ký trước khi đóng gói.
+
+Trình cài chỉ ghi vào tài khoản Windows hiện tại. AppId cố định giúp cập nhật bản cũ. Chương trình và lối tắt được gỡ qua Windows, hồ sơ người dùng nằm riêng. Xem [cách Microsoft phân phối WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution).
+
+## Dữ liệu
+
+Bản phát hành kèm dữ liệu 19.2. Không cần tải lại để dùng. Khi được phép làm mới từ nguồn công khai cùng bản vá, chạy `python tools/refresh.py` rồi `.\tools\build.ps1`. Cơ chế này mở trang công khai trong phiên Chrome trống, duyệt lần lượt các bài hiển thị và chỉ lấy phản hồi dữ liệu thuộc danh mục cho phép. Không cung cấp cookie hoặc thông tin đăng nhập. Nếu nguồn đổi cấu trúc hoặc hạn chế lượt truy cập, dừng và giữ bản đã kiểm chứng.
+
+Dùng `python tools/refresh.py --offline` để dựng lại từ các tệp đệm có sẵn trên máy phát triển. Bộ nhập hiện giới hạn ở mùa 19, có đối chiếu phiên bản và khóa ID. Khi đổi bản vá cần đối chiếu lại phiên bản Riot, bộ lọc, mô tả, các quy tắc và ví dụ mã đội trước khi cập nhật. Quyền xuất bản lại dữ liệu chưa được xác minh.
+
+## Kiểm tra thủ công khi chơi
+
+1. Ghim một bài và vào trận để kiểm tra thanh tướng tự mở. Bấm **Sơ đồ** để mở vị trí tướng và **Tất cả đội hình** để quay về thư viện AmeeTFT. Kiểm tra nút mở thư viện khi chưa ghim. Thử di chuyển bảng, nhấp xuyên, khóa và mở khóa.
+2. Vào một trận Gà Máy, kiểm tra nhãn GÀ MÁY, bóng đèn PvE và việc đặt lại khi sang trận thường. Bật ba nhãn. Thử đổi riêng ô giữa, đóng tra cứu, đổi vòng và xác minh không còn tên cũ. Thử ở DPI 100%, 125%, 150%.
+3. Sao chép Mã Đội, dán vào công cụ của TFT, xác nhận đúng tướng và kiểm tra nhắc trong shop.
+4. Thử Alt+Tab, đổi độ phân giải, giọng đọc và phiên ngoại tuyến. Đo FPS cùng điều kiện khi bật và tắt overlay.
+5. Đối chiếu OCR trên ảnh trận đã kết thúc. Độ chính xác trên ảnh tổng hợp chưa đại diện cho ảnh game.
