@@ -121,7 +121,6 @@ sealed partial class OverlayManager
         }
         if (visible && carouselOpen && CarouselRound && now - lastCarouselSeen > 45000) ToggleCarousel();
         if (shopMarks.IsVisible && now >= shopMarkUntil) shopMarks.Hide();
-        if (augmentMarks.IsVisible && (now >= augmentUntil || labelMode)) augmentMarks.Hide();
         if (visible && Multiple && automatic)
         {
             var region = labelRegion;
@@ -158,10 +157,10 @@ sealed partial class OverlayManager
                 if (visible && result.Image != null) ShowShopMarks(result.Words, result.Image);
             });
         }
-        if (!labelMode && (shopNamesOnScreen == 0 || augmentMarks.IsVisible))
-            StartScan(augmentScan, w, h, augmentMarks.IsVisible ? 600 : 1100,
-                (window, ocr) => ocr.ReadRegion(window, w*12/100, h*37/100, w*76/100, h*17/100, w <= 1750 ? 2 : 1),
-                words => { if (!labelMode && shopNamesOnScreen == 0) ShowAugmentMarks(words, w); });
+        if (!labelMode && (!visible || shopNamesOnScreen < 2 || augmentTracker.Active))
+            StartScan(augmentScan, w, h, augmentTracker.Active ? 450 : 850,
+                (window, ocr) => ocr.ReadRegion(window, w/8, h*43/100, w*3/4, h*11/100, w <= 1750 ? 2 : 1),
+                words => ShowAugmentMarks(words, w));
     }
 
     internal async Task TestLevelReader()
@@ -188,6 +187,41 @@ sealed partial class OverlayManager
         var xp = LevelReader.AboveXp([[new("Mua", new Rect(220,1050,39,14)), new("XP",new Rect(265,1050,26,14))]],1920,1200);
         if (xp.IsEmpty || !new Rect(xp.X, xp.Y, xp.Width, xp.Height).Contains(245,996)) throw new Exception("Level region above XP button");
         var testReader=new LevelReader();
+        TestAugmentReader();
+        if (Environment.GetEnvironmentVariable("AMEE_CARDS_FIXTURE") is { Length: > 0 } cards)
+        {
+            // 1398 x 872 crop of a 1920 x 1200 game window, captured at 125% Windows scaling.
+            var shot = new BitmapImage(new Uri(cards));
+            int width = shot.PixelWidth, height = 132;
+            var pixels = new byte[width*height*4];
+            var crop = new CroppedBitmap(shot,new Int32Rect(0,328,width,height));
+            new FormatConvertedBitmap(crop, PixelFormats.Bgra32, null, 0).CopyPixels(pixels,width*4,0);
+            var words = await testReader.ReadRegionPixels(pixels,264,516,width,height,1);
+            var hits = FindAugmentCards(words,1920);
+            var result = string.Join(", ",hits.Select(m => $"{m.Name} {m.X} {m.Y}"));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Root,"cards.txt"),result);
+            if (!hits.Select(m => m.Name).SequenceEqual(new[]{"DA_IonicSpark19_ForeverBurningBrighter","DA_SeraphimsStaff","DA_GoldDestiny"}))
+                throw new Exception("Three augment fixture: " + result);
+            var state = new AugmentTracker();
+            state.Observe(hits,1920);
+            double top = BadgeTop(state,.8) * 1.25 - 188;
+            if (top < 618 || top + AugmentHeight * 1.25 > 727) throw new Exception("Badges overlap text or reroll buttons");
+            var canvas = AugmentCanvas(state,.8);
+            canvas.Measure(new Size(1536,AugmentHeight));
+            canvas.Arrange(new Rect(0,0,1536,AugmentHeight));
+            var scene = new DrawingVisual();
+            using (var dc = scene.RenderOpen())
+            {
+                dc.DrawImage(shot,new Rect(0,0,width,shot.PixelHeight));
+                dc.PushTransform(new TranslateTransform(-264,top));
+                dc.PushTransform(new ScaleTransform(1.25,1.25));
+                dc.DrawRectangle(new VisualBrush(canvas) { ViewboxUnits=BrushMappingMode.Absolute, Viewbox=new Rect(0,0,1536,AugmentHeight) },
+                    null,new Rect(0,0,1536,AugmentHeight));
+            }
+            var preview = new RenderTargetBitmap(width,shot.PixelHeight,96,96,PixelFormats.Pbgra32);
+            preview.Render(scene);
+            WriteSnapshot("cards.png",preview);
+        }
         if (Environment.GetEnvironmentVariable("AMEE_HUD_FIXTURE") is { Length: > 0 } hudFile)
         {
             var screenshot = new BitmapImage(new Uri(hudFile));

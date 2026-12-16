@@ -8,7 +8,9 @@ Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc 
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
 
-## Overlay 0.16.0
+## Overlay 0.16.1
+
+Trong bảng **Cấp**, số màu vàng đánh dấu mốc hoàn thiện đội hình chính. Khi chọn nâng cấp, hạng và chân dung chủ lực nằm ở mép dưới từng thẻ. Ứng dụng giữ kết quả từng ô qua hai lần đọc hụt liên tiếp.
 
 Rê chuột vào ô trang bị để xem công thức bằng hình ảnh. Nền bán trong suốt ôm sát hàng tướng. Trong trận thường, dùng **Alt + G** để [xem gợi ý đi chợ](HUONG_DAN.md#đi-chợ) theo đội hình đã ghim. Chọn mảnh đang có để so sánh hai hướng ghép. Bảng loại các ô trang bị và mục tiêu nâng sao đã xác nhận bằng **Alt + D**.
 

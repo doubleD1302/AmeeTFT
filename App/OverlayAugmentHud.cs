@@ -1,7 +1,5 @@
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using J = System.Text.Json.JsonElement;
 using HudWord = TftDesk.LevelReader.HudWord;
 
 namespace TftDesk;
@@ -9,28 +7,32 @@ namespace TftDesk;
 sealed partial class OverlayManager
 {
     readonly Window augmentMarks = Float(1);
-    Dictionary<string, string>? augmentNames;
-    long augmentUntil;
+    Dictionary<string, List<string>>? augmentNames;
+    readonly AugmentTracker augmentTracker = new();
     string augmentLayout = "";
 
     static string AugmentKey(string text) => string.Concat(Norm(text).Where(c => char.IsAsciiLetterOrDigit(c) || c == '+'));
 
-    Dictionary<string, string> AugmentNames()
+    Dictionary<string, List<string>> AugmentNames()
     {
-        var names = new Dictionary<string, string>();
+        var names = new Dictionary<string, List<string>>();
         foreach (var row in data.GetProperty("augs").EnumerateObject())
-        {
-            names.TryAdd(AugmentKey(row.Value.GetProperty("n").GetString()!), row.Name);
-            names.TryAdd(AugmentKey(row.Value.GetProperty("en").GetString()!), row.Name);
-        }
+            foreach (var field in new[] { "n", "en" })
+            {
+                var key = AugmentKey(row.Value.GetProperty(field).GetString()!);
+                if (key.Length == 0) continue;
+                if (!names.TryGetValue(key, out var ids)) names[key] = ids = [];
+                if (!ids.Contains(row.Name)) ids.Add(row.Name);
+            }
         return names;
     }
 
     void ResetAugmentHud()
     {
         augmentMarks.Hide();
+        augmentTracker.Clear();
         augmentLayout = "";
-        augmentScan.Next = augmentUntil = 0;
+        augmentScan.Next = 0;
     }
 
     const int AugmentIconSize = 22, AugmentGap = 3, AugmentPadding = 3;
@@ -71,41 +73,212 @@ sealed partial class OverlayManager
         return card;
     }
 
-    (int Slot, string Name, double Center)[] FindAugmentCards(HudWord[][] words, int pixelWidth)
+    // Compare complete titles only. A partial match on a shared word can give the wrong tier.
+    static int TitleDistance(string a, string b)
+    {
+        Span<int> row = stackalloc int[b.Length + 1];
+        for (int j = 0; j < row.Length; j++) row[j] = j;
+        for (int i = 0; i < a.Length; i++)
+        {
+            int diagonal = row[0]++;
+            for (int j = 1; j < row.Length; j++)
+            {
+                int up = row[j];
+                row[j] = Math.Min(Math.Min(up, row[j-1]) + 1, diagonal + (a[i] == b[j-1] ? 0 : 1));
+                diagonal = up;
+            }
+        }
+        return row[^1];
+    }
+
+    (string Key, int Errors) MatchTitle(string key)
     {
         augmentNames ??= AugmentNames();
-        return FindHudNames(words, augmentNames, AugmentKey, 8)
-            .Select(v => (v.Name, X: (v.Location.Left + v.Location.Width / 2) / pixelWidth))
-            .Where(v => v.X is > .15 and < .88)
-            .GroupBy(v => Math.Clamp((int)Math.Round((v.X - .25) / .25), 0, 2))
-            .Select(group => (Slot: group.Key, group.First().Name, Center: group.First().X))
-            .OrderBy(v => v.Slot).ToArray();
+        if (augmentNames.ContainsKey(key)) return (key, 0);
+        if (key.Length is < 5 or > 64) return ("", 0);
+        int limit = key.Length < 10 ? key.Length / 5 : key.Length * 3 / 8;
+        int best = limit + 2, next = best;
+        string match = "";
+        int suffix = key.Length - key.TrimEnd('+').Length;
+        foreach (var name in augmentNames.Keys)
+        {
+            if (Math.Abs(name.Length - key.Length) > limit + 1 ||
+                name.Length - name.TrimEnd('+').Length != suffix) continue;
+            int errors = TitleDistance(key, name);
+            if (errors < best) { next = best; best = errors; match = name; }
+            else if (errors < next) next = errors;
+        }
+        return best <= limit && next - best >= (best > 1 ? 2 : 1) ? (match, best) : ("", 0);
+    }
+
+    readonly record struct AugmentHit(int Slot, string Name, double X, double Y);
+    AugmentHit[] FindAugmentCards(HudWord[][] words, int pixelWidth)
+    {
+        augmentNames ??= AugmentNames();
+        var rows = new List<(int Slot, string Key, Rect Box, int Errors)>();
+        // OCR can merge all three titles into a single line or split one into several runs.
+        var runs = words.SelectMany(line => line).Where(w => w.Bounds.Height >= pixelWidth * .004)
+            .GroupBy(w => (int)Math.Round((w.Bounds.Left + w.Bounds.Width / 2) * 4 / pixelWidth) - 1);
+        foreach (var run in runs.Where(g => g.Key is >= 0 and < 3))
+        {
+            var pending = run.OrderBy(w => w.Bounds.Top + w.Bounds.Height / 2).ToList();
+            string previous = "";
+            Rect last = Rect.Empty;
+            while (pending.Count > 0)
+            {
+                var first = pending[0].Bounds;
+                var line = pending.TakeWhile(w => w.Bounds.Top + w.Bounds.Height / 2 <= first.Top + first.Height * 1.15)
+                    .OrderBy(w => w.Bounds.Left).ToArray();
+                pending.RemoveRange(0, line.Length);
+                var box = line.Aggregate(Rect.Empty,(bounds,word) => Rect.Union(bounds,word.Bounds));
+                double center = (box.Left + box.Width / 2) / pixelWidth;
+                if (Math.Abs(center - (run.Key + 1) * .25) > .075) continue;
+                string key = AugmentKey(string.Concat(line.Select(w => w.Text)));
+                var title = MatchTitle(key);
+                if (title.Key.Length > 0) rows.Add((run.Key, title.Key, box, title.Errors));
+                if (!last.IsEmpty && box.Top - last.Bottom < box.Height && previous.Length + key.Length >= 15)
+                {
+                    var wrapped = MatchTitle(previous + key);
+                    if (wrapped.Key.Length > 0 && wrapped.Errors <= (previous.Length + key.Length) / 5)
+                        rows.Add((run.Key, wrapped.Key, Rect.Union(last,box), wrapped.Errors));
+                }
+                previous = key;
+                last = box;
+            }
+        }
+        if (rows.Count == 0) return [];
+        var aligned = rows.Select(r => rows.Where(other => Math.Abs(other.Box.Bottom - r.Box.Bottom) <= Math.Min(r.Box.Height,other.Box.Height) * .9)
+            .GroupBy(m => m.Slot).Select(g => g.OrderBy(m => m.Errors).ThenByDescending(m => m.Key.Length).First()).ToArray())
+            .OrderByDescending(r => r.Length).ThenBy(r => r.Sum(m => m.Errors)).First();
+        if (aligned.Length < 3 && aligned.All(m => m.Errors > 1)) return [];
+        var augs = data.GetProperty("augs");
+        var rarities = aligned.Select(m => augmentNames[m.Key]).Where(ids => ids.Count == 1)
+            .Select(ids => augs.GetProperty(ids[0]).GetProperty("rarity").GetString()).Distinct().ToArray();
+        string stage = detectedRound > 0 ? $"{detectedRound/10}-{detectedRound%10}" : "";
+        var hits = new List<AugmentHit>();
+        foreach (var m in aligned.OrderBy(m => m.Slot))
+        {
+            var ids = augmentNames[m.Key];
+            if (ids.Count > 1)
+            {
+                var atStage = ids.Where(id => augs.GetProperty(id).GetProperty("rounds").EnumerateArray()
+                    .Any(r => r.GetString() == stage)).ToList();
+                if (atStage.Count > 0) ids = atStage;
+                if (ids.Count > 1 && rarities.Length == 1)
+                    ids = ids.Where(id => augs.GetProperty(id).GetProperty("rarity").GetString() == rarities[0]).ToList();
+                if (ids.Count != 1) continue;
+            }
+            hits.Add(new(m.Slot, ids[0], m.Box.Left + m.Box.Width / 2, m.Box.Top + m.Box.Height / 2));
+        }
+        return hits.ToArray();
+    }
+
+    sealed class AugmentTracker
+    {
+        public readonly string?[] Names = new string?[3];
+        readonly int[] misses = new int[3];
+        public double Pitch, TitleY, Center;
+        public bool Active => Pitch > 0;
+        public void Clear()
+        {
+            Array.Clear(Names);
+            Array.Clear(misses);
+            Pitch = 0;
+        }
+
+        public void Observe(AugmentHit[] hits, int width)
+        {
+            if (hits.Length >= 2)
+            {
+                double pitch = (hits[^1].X - hits[0].X) / (hits[^1].Slot - hits[0].Slot);
+                if (pitch < width * .16 || pitch > width * .31) hits = [];
+                else if (!Active)
+                {
+                    Pitch = pitch;
+                    TitleY = hits.Average(m => m.Y);
+                    Center = hits.Average(m => m.X + (1 - m.Slot) * pitch);
+                }
+            }
+            if (!Active) return;
+            // Age slots by completed scans, so a slow OCR call never hides a visible badge.
+            for (int i = 0; i < 3; i++)
+            {
+                var hit = hits.FirstOrDefault(m => m.Slot == i && Math.Abs(m.Y - TitleY) < Pitch * .08);
+                if (hit.Name != null)
+                {
+                    Names[i] = hit.Name;
+                    misses[i] = 0;
+                }
+                else if (++misses[i] >= 3) Names[i] = null;
+            }
+            if (Names.All(id => id == null)) Clear();
+        }
+    }
+
+    // The bottom rim sits about 0.55 card spacings below the title, above the reroll controls.
+    static double BadgeTop(AugmentTracker state, double scale) =>
+        Math.Round((state.TitleY + state.Pitch * .55) * scale - AugmentHeight / 2);
+
+    Canvas AugmentCanvas(AugmentTracker state, double scale)
+    {
+        var canvas = new Canvas { Height = AugmentHeight, IsHitTestVisible = false };
+        for (int i = 0; i < 3; i++)
+        {
+            if (state.Names[i] is not string id) continue;
+            var card = AugmentCard(id);
+            Canvas.SetLeft(card, Math.Round((state.Center + (i-1) * state.Pitch) * scale - card.Width / 2));
+            canvas.Children.Add(card);
+        }
+        return canvas;
+    }
+
+    void TestAugmentReader()
+    {
+        foreach (var aug in data.GetProperty("augs").EnumerateObject())
+        {
+            foreach (var field in new[] { "n", "en" })
+            {
+                var title = MatchTitle(AugmentKey(aug.Value.GetProperty(field).GetString()!));
+                if (!augmentNames![title.Key].Contains(aug.Name)) throw new Exception($"Lost augment {aug.Name}");
+            }
+        }
+        HudWord Word(string text,int x) => new(text,new Rect(x-90,598,180,20));
+        var hits = FindAugmentCards([[Word("Mäi Mäi Chåy Sång",480),Word("Tnrqng Doi Thién Sir",960),Word("van Menh Vång",1440)]],1920);
+        if (hits.Length != 3 || hits[1].Name != "DA_SeraphimsStaff" || hits[2].Name != "DA_GoldDestiny")
+            throw new Exception("OCR title recovery: " + string.Join(", ",hits.Select(h => h.Name)));
+        var wrapped = FindAugmentCards([[new("Tibbers! Tôi Không Thể",new Rect(390,574,180,20))],
+            [Word("Nhìn Thấy Sân Khấu",480),Word("Trượng Đại Thiên Sứ",960),Word("Vận Mệnh Vàng",1440)]],1920);
+        if (wrapped.Length != 3 || !data.GetProperty("augs").GetProperty(wrapped[0].Name).GetProperty("n").GetString()!.StartsWith("Tibbers"))
+            throw new Exception("Wrapped augment title");
+        if (MatchTitle("vanmenhvang+").Key != "vanmenhvang+" || MatchTitle("xxxxxzzzzz").Key != "")
+            throw new Exception("Incorrect augment variant");
+        var tracker = new AugmentTracker();
+        tracker.Observe([hits[0]],1920);
+        if (tracker.Active) throw new Exception("Single title triggered overlay");
+        tracker.Observe(hits,1920);
+        tracker.Observe([hits[0],hits[2]],1920);
+        tracker.Observe([],1920);
+        if (!tracker.Names.SequenceEqual(hits.Select(h => h.Name))) throw new Exception("Lost labels on dropped OCR");
+        hits[1] = hits[1] with { Name = "DA_EpicRolldown" };
+        tracker.Observe(hits,1920);
+        if (!tracker.Names.SequenceEqual(hits.Select(h => h.Name))) throw new Exception("Reroll not reflected");
+        for (int i = 0; i < 3; i++) tracker.Observe([],1920);
+        if (tracker.Active) throw new Exception("Stale labels after leaving augment selection");
     }
 
     void ShowAugmentMarks(HudWord[][] words, int pixelWidth)
     {
-        if (labelMode || menuOpen) { augmentMarks.Hide(); return; }
-        var matches = FindAugmentCards(words, pixelWidth);
-        if (matches.Length < 2)
-        {
-            if (Environment.TickCount64 >= augmentUntil) augmentMarks.Hide();
-            return;
-        }
-        augmentUntil = Environment.TickCount64 + 1600;
-        string layout = $"{frame.Width:0}:{comp}:{string.Join("|", matches.Select(m => (m.Name, Math.Round(m.Center * frame.Width / 6))))}";
+        if (labelMode || menuOpen) return;
+        augmentTracker.Observe(FindAugmentCards(words, pixelWidth), pixelWidth);
+        if (!augmentTracker.Active) { augmentMarks.Hide(); return; }
+        double scale = frame.Width / pixelWidth;
         augmentMarks.Left = frame.Left;
-        augmentMarks.Top = frame.Top + frame.Height * .601;
+        augmentMarks.Top = frame.Top + BadgeTop(augmentTracker, scale);
+        string layout = $"{frame.Width:0}:{comp}:{string.Join("|", augmentTracker.Names)}";
         if (augmentMarks.IsVisible && layout == augmentLayout) return;
         augmentLayout = layout;
-        var canvas = new Canvas { Height = AugmentHeight, IsHitTestVisible = false };
-        foreach (var (_, id, center) in matches)
-        {
-            var card = AugmentCard(id);
-            Canvas.SetLeft(card, Math.Round(frame.Width * center - card.Width / 2));
-            canvas.Children.Add(card);
-        }
         augmentMarks.Width = frame.Width;
-        augmentMarks.Content = canvas;
+        augmentMarks.Content = AugmentCanvas(augmentTracker, scale);
         Through(augmentMarks, true);
         if (!augmentMarks.IsVisible) augmentMarks.Show();
     }

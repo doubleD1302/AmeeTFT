@@ -187,6 +187,12 @@ def build():
             k=entry['id'];x=ea.get(k);v=augvi.get(k)
             if not x:continue
             augs[k]=dict(n=v['name'] if v else va[k]['name'],en=x['name'],desc=clean(v['description']) if v else render(va[k]),tier=row['label'],rarity=x['rarity'],rounds=x['rounds'],tags=x.get('manual_tags') or [],icon=(out/(k+'.png')).exists())
+    # Exclude internal upgrade stages, which never appear as independent choices.
+    selectable = {k for k, v in ea.items() if v.get('rounds')} | set(augvi)
+    missing = selectable - augs.keys()
+    invalid = [k for k, v in augs.items() if v['tier'] not in ('S','A','B','C','D')]
+    if missing or invalid:
+        raise ValueError(f"Missing or invalid augment tiers: {sorted(missing)}, {invalid}")
     statmap={x['cluster']:x for x in stats['results'] if x['cluster']}
     unit_ids={k.casefold():k for k in units}
     item_ids={k.casefold():k for k in items}

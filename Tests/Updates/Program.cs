@@ -38,6 +38,12 @@ static class Program
             Check(!catalogs.Validate(catalogs.Current));
             data["meta"]!["date"] = DateTimeOffset.Parse("2099-01-01T00:00:00Z");
             Check(catalogs.Validate(data.Deserialize<JsonElement>()));
+            var aug = data["augs"]!.AsObject().First().Value!;
+            var tier = aug["tier"]!.GetValue<string>();
+            aug["tier"] = "–";
+            try { catalogs.Validate(data.Deserialize<JsonElement>()); throw new Exception("Accepted unranked augment"); }
+            catch (InvalidDataException) { }
+            aug["tier"] = tier;
             var cache = Path.Combine(root, "updates", "catalog.json");
             UpdateFiles.Save(cache, JsonSerializer.SerializeToUtf8Bytes(data));
             Check(new CatalogUpdates(root,"App/www").Current.GetProperty("meta").GetProperty("date").GetDateTimeOffset().Year == 2099);

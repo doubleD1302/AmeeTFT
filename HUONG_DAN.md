@@ -84,9 +84,9 @@ Bảng đi chợ tự mở trong trận thường khi nhận diện vòng 2-4, 3
 **Tiến độ trong trận**
 
 - Rê vào tướng hoặc ô đồ trong bảng rồi bấm **Alt + D**. Chọn số sao đang có hoặc món đang mang. App làm mờ tướng khi đủ mục tiêu 2 hoặc 3 sao và làm mờ ô đồ khi xác nhận món chính hoặc món thay thế. Tiến độ đặt lại khi sang trận mới.
-- Bấm **Cấp** trên overlay để chọn sơ đồ cấp hoặc bật đọc cấp tự động. Khi HUD đang ẩn số cấp, bảng giữ cấp đọc được gần nhất.
+- Bấm **Cấp** để chọn sơ đồ hoặc bật đọc cấp tự động. Số màu vàng đánh dấu cấp của đội hình chính. Màu xanh ngọc cho biết cấp đang xem. Khi HUD ẩn số cấp, bảng giữ cấp đọc được gần nhất.
 - Trong cửa hàng, tướng còn cần mua được đánh dấu bằng một khung tĩnh có logo AmeeTFT ở góc trên bên phải. Bảng cần đọc được tên và xác định được viền ô. Nếu cửa hàng bị che, dấu có thể xuất hiện muộn hoặc biến mất.
-- Mỗi nhãn nâng cấp hiển thị hạng của lõi và tối đa hai chân dung chủ lực khác nhau. Nếu bài đang ghim phù hợp, chân dung của bài đó đứng đầu. Lõi chưa có bài liên kết chỉ hiện hạng.
+- Ở mép dưới mỗi thẻ nâng cấp, AmeeTFT hiện hạng của lõi và tối đa hai chân dung chủ lực. Nếu bài đang ghim phù hợp, chân dung của bài đó đứng đầu. Lõi chưa có bài liên kết chỉ hiện hạng. Khi tên trên thẻ khó đọc, nhấn **Alt + A** rồi **Alt + 1 / 2 / 3** để tìm tên tiếng Việt hoặc tiếng Anh trong toàn bộ danh mục.
 
 ## Phím tắt
 

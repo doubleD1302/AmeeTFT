@@ -172,6 +172,7 @@ sealed partial class OverlayManager
             Add(guide.GetProperty("cells"));
         var rowHits = FindShopNames(lines, shopNames);
         shopNamesOnScreen = rowHits.Length;
+        if (shopNamesOnScreen >= 3 && augmentTracker.Active) ResetAugmentHud();
         var now = Environment.TickCount64;
         var pitch = ShopCapture.Pitch(rowHits.Select(r => r.Location).ToArray());
         var origin = new Pt { X = capture.X, Y = capture.Y };

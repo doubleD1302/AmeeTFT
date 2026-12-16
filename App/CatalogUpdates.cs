@@ -91,6 +91,9 @@ sealed class CatalogUpdates
             if (!known.SetEquals(data.GetProperty(kind).EnumerateObject().Select(p => p.Name)))
                 throw new InvalidDataException("Catalog requires different game assets");
         }
+        foreach (var aug in data.GetProperty("augs").EnumerateObject())
+            if (!aug.Value.TryGetProperty("tier", out var tier) || tier.GetString() is not ("S" or "A" or "B" or "C" or "D"))
+                throw new InvalidDataException($"Missing or invalid augment tier for {aug.Name}");
         var ids = new HashSet<string>();
         foreach (var comp in comps.EnumerateArray())
         {

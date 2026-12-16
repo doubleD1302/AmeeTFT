@@ -96,7 +96,8 @@ sealed partial class OverlayManager : IDisposable
     J Current => Boards[page];
     string comp = "", round = "2-1";
     bool locked = true, reminder, labelMode, editing, active;
-    double x = 10, y = 10, anchor = .245, separation = .228;
+    const double DefaultAnchor = .74, DefaultSpacing = .25;
+    double x = 10, y = 10, anchor = DefaultAnchor, separation = DefaultSpacing;
     IntPtr main, previous;
     uint previousPid;
     bool gameActive;
@@ -114,7 +115,10 @@ sealed partial class OverlayManager : IDisposable
         if (spot.TryGetProperty("x",out var sx) && spot.TryGetProperty("y",out var sy)) {
             levelX=sx.GetDouble(); levelY=sy.GetDouble();
         }
-        if (pos.TryGetProperty("x", out var xx)) { anchor = pos.GetProperty("anchor").GetDouble(); separation = pos.GetProperty("separation").GetDouble(); }
+        if (pos.TryGetProperty("anchor", out var savedAnchor) && savedAnchor.GetDouble() != .245)
+            anchor = savedAnchor.GetDouble();
+        if (pos.TryGetProperty("separation", out var savedSpacing) && savedSpacing.GetDouble() != .228)
+            separation = savedSpacing.GetDouble();
         panel.MouseLeftButtonDown += (_, e) => { if (!locked && e.ButtonState == MouseButtonState.Pressed) { panel.DragMove(); x = panel.Left - frame.X; y = panel.Top - frame.Y; SavePos(); } };
         timer.Tick += (_, _) => Track();
         hoverTimer.Tick += (_, _) => TrackInspector();
@@ -235,7 +239,9 @@ sealed partial class OverlayManager : IDisposable
         data = catalog;
         icons.Clear();
         splashImages.Clear();
-        shopNames = augmentNames = null;
+        shopNames = null;
+        augmentNames = null;
+        ResetAugmentHud();
         library.Clear();
         foreach (var entry in collection.EnumerateArray())
             library[entry.GetProperty("comp").GetString()!] = entry;
@@ -358,7 +364,7 @@ sealed partial class OverlayManager : IDisposable
             ResetProgress();
             page=fallbackPage;
         }
-        if (active && !focused) generation++;
+        if (active && !focused) { generation++; ResetAugmentHud(); }
         if (!active && focused) levelScan.Next = roundScan.Next = shopScan.Next = 0;
         if (!inMatch || entered)
         {
@@ -462,6 +468,7 @@ sealed partial class OverlayManager : IDisposable
                 var width = rect.R / scale.DpiScaleX;
                 var resized = Math.Abs(frame.Width - width) > 1 || Math.Abs(frame.Height - rect.B / scale.DpiScaleY) > 1;
                 frame = new Rect(pt.X / scale.DpiScaleX, pt.Y / scale.DpiScaleY, width, rect.B / scale.DpiScaleY);
+                if (resized) ResetAugmentHud();
                 if (resized && visible)
                 {
                     labelRegion = default;
@@ -519,7 +526,7 @@ sealed partial class OverlayManager : IDisposable
     void CloseLabels() { labelMode = false; picker?.Close(); Array.Clear(options); foreach (var w in labels) w.Hide(); }
     void DrawLabels()
     {
-        augmentMarks.Hide();
+        ResetAugmentHud();
         for (int i = 0; i < 3; i++)
         {
             var w = labels[i];
@@ -554,12 +561,12 @@ sealed partial class OverlayManager : IDisposable
         var desc = Txt("", 12);
         void Fill()
         {
-            string query = Norm(input.Text);
+            string query = Norm(input.Text.Trim());
             list.Items.Clear();
             foreach (var a in sources.EnumerateObject().OrderBy(a=>"SABCD–".IndexOf(a.Value.GetProperty("tier").GetString()!,StringComparison.Ordinal)))
             {
                 var v = a.Value; var r = v.GetProperty("rounds");
-                if (!tockers && r.GetArrayLength() > 0 && !r.EnumerateArray().Any(x => x.GetString() == round)) continue;
+                if (!tockers && query.Length == 0 && r.GetArrayLength() > 0 && !r.EnumerateArray().Any(x => x.GetString() == round)) continue;
                 string name = v.GetProperty("n").GetString()!;
                 if (!Norm(name + " " + v.GetProperty("en").GetString()).Contains(query)) continue;
                 var row = new DockPanel();
@@ -580,7 +587,13 @@ sealed partial class OverlayManager : IDisposable
         if (!tockers) foreach (string r in new[] { "2-1", "3-2", "4-2" }) controls.Children.Add(ButtonOf(r, () => { if (r != round) { round = r; Array.Clear(options); DrawLabels(); Fill(); } }));
         controls.Children.Add(ButtonOf("Đóng", w.Close)); stack.Children.Add(controls); stack.Children.Add(input); stack.Children.Add(list);
         stack.Children.Add(ButtonOf("Gán nhãn   ·   Enter", Select)); stack.Children.Add(desc);
-        list.SelectionChanged += (_, _) => { if (list.SelectedItem is ListBoxItem item) desc.Text = round + "  ·  " + sources.GetProperty((string)item.Tag).GetProperty("desc").GetString(); };
+        list.SelectionChanged += (_, _) =>
+        {
+            if (list.SelectedItem is not ListBoxItem item) return;
+            var aug = sources.GetProperty((string)item.Tag);
+            var stages = string.Join(", ", aug.GetProperty("rounds").EnumerateArray().Select(r => r.GetString()));
+            desc.Text = (tockers || stages.Length == 0 ? "" : stages + "  ·  ") + aug.GetProperty("desc").GetString();
+        };
         input.TextChanged += (_, _) => Fill(); list.MouseDoubleClick += (_, _) => Select();
         w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) w.Close(); if (e.Key == Key.Enter) Select(); if (e.Key == Key.Down && list.SelectedIndex + 1 < list.Items.Count) { list.SelectedIndex++; list.ScrollIntoView(list.SelectedItem); e.Handled = true; } };
         w.Closed += (_, _) => { picker = null; editing = false; previous = IntPtr.Zero; };
@@ -601,8 +614,8 @@ sealed partial class OverlayManager : IDisposable
         SliderFor("Chiều cao", .12, .85, anchor, v => anchor = v); SliderFor("Khoảng cách", .18, .32, separation, v => separation = v);
         s.Children.Add(ButtonOf("Lưu vị trí", () => { SavePos(); w.Close(); })); w.Show(); w.Activate();
     }
-    public void Reset() { x = y = 10; anchor = .245; separation = .228; SetCalibration(0,0); SavePos(); Track(); }
-    public void Hide() { pendingOpen = visible = false; panel.Hide(); tips.Hide(); shopMarks.Hide(); augmentMarks.Hide(); inspector.Hide(); CloseProgress(); CloseLabels(); CloseSelector(); }
+    public void Reset() { x = y = 10; anchor = DefaultAnchor; separation = DefaultSpacing; SetCalibration(0,0); SavePos(); Track(); }
+    public void Hide() { pendingOpen = visible = false; panel.Hide(); tips.Hide(); shopMarks.Hide(); ResetAugmentHud(); inspector.Hide(); CloseProgress(); CloseLabels(); CloseSelector(); }
     public void Test()
     {
         foreach (var supported in new[] { "TFTClient-Win64-Shipping", "TFTClient", "TFT-Win64-Shipping", "League of Legends", "Teamfight Tactics" })
@@ -648,6 +661,8 @@ sealed partial class OverlayManager : IDisposable
         Snapshot(selector,"flex.png");
         ChooseComp(previewId,3);
         if (!visible || menuOpen || page != 3) throw new Exception("Pin from preview");
+        progressMenu.Content = Tile(LevelChooser(), "#F2141D22", "#51716A", 9, 8);
+        Snapshot(progressMenu, "levels.png");
         ChooseComp(library.Keys.Skip(1).First());
         if (!visible || comp != library.Keys.Skip(1).First()) throw new Exception("Switch comp");
         Unpin();

@@ -63,6 +63,13 @@ sealed partial class OverlayManager
     void EditLevel()
     {
         if (progressMenu.IsVisible) { CloseProgress(); return; }
+        ShowProgress(LevelChooser(), panel.Left + panel.Width - progressMenu.Width - 7, panel.Top + 38);
+    }
+
+    StackPanel LevelChooser()
+    {
+        var guide = library.GetValueOrDefault(comp, pinned);
+        int mainLevel = guide.GetProperty("boards")[guide.GetProperty("page").GetInt32()].GetProperty("lv").GetInt32();
         var body = new StackPanel();
         var top = new DockPanel();
         var close = ButtonText("×", "Đóng bộ chọn cấp", CloseProgress);
@@ -78,11 +85,19 @@ sealed partial class OverlayManager
         for (int i = 0; i < Boards.GetArrayLength(); i++)
         {
             int index = i;
-            var option = ButtonText(Boards[i].GetProperty("lv").GetInt32().ToString(), "Xem sơ đồ cấp này", () =>
+            int level = Boards[i].GetProperty("lv").GetInt32();
+            bool main = level == mainLevel;
+            var number = Center(level.ToString(), main ? 14 : 12, main ? Amber : i == page ? Ink : "#F1F1F3");
+            var option = Control(number, "Xem sơ đồ cấp này", () =>
             {
                 ChangeLevel(index - page);
                 CloseProgress();
-            }, i == page);
+            }, i == page && !main);
+            if (main)
+            {
+                option.BorderBrush = ColorOf(i == page ? Gold : "#B48B4D");
+                if (i == page) option.BorderThickness = new Thickness(2);
+            }
             option.Margin = new Thickness(1);
             choices.Children.Add(option);
         }
@@ -92,7 +107,7 @@ sealed partial class OverlayManager
             ToggleTracking();
             CloseProgress();
         }));
-        ShowProgress(body, panel.Left + panel.Width - progressMenu.Width - 7, panel.Top + 38);
+        return body;
     }
 
     void EditProgress()

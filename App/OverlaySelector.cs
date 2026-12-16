@@ -62,7 +62,7 @@ sealed partial class OverlayManager
         panel.Hide();
         tips.Hide();
         shopMarks.Hide();
-        augmentMarks.Hide();
+        ResetAugmentHud();
         inspector.Hide();
         CloseProgress();
         CloseLabels();
@@ -73,6 +73,7 @@ sealed partial class OverlayManager
         if (!active) return;
         if (menuOpen) { CloseSelector(); return; }
         menuOpen = true;
+        ResetAugmentHud();
         DrawSelector();
     }
     void CloseSelector()
