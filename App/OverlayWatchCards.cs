@@ -7,6 +7,14 @@ namespace TftDesk;
 sealed partial class OverlayManager
 {
     double scoutingOffset;
+    Border? watchPanel;
+    string watchShape="";
+    StackPanel? watchRows;
+    StackPanel? liveFaces;
+    string faceKey="";
+    TextBlock? rosterSummary,watchLegend,rosterCaption;
+    sealed record CardView(Border Card,TextBlock Score,TextBlock Counts,TextBlock Action,Grid Meter,TextBlock Detail);
+    readonly Dictionary<string,CardView> cardViews=[];
     static string SourceLabel(Source s)=>s switch
     {
         Source.Field=>"Sân", Source.Bench=>"Chờ", Source.Shop=>"Shop",
@@ -26,7 +34,7 @@ sealed partial class OverlayManager
         }
         if(a.NeedsAugment)lines.Add(Condition(a));
         if(a.Count(Source.Purchased)>0)lines.Add("Đã mua · Chưa xác định vị trí, có thể đã bán.");
-        if(a.Units.Any(u=>u.Unverified))lines.Add("? · Vị trí suy từ lượt mua.");
+        if(a.Units.Any(u=>u.Unverified))lines.Add("? · Tên dự đoán từ lượt mua, shop hoặc ngoại hình.");
         if(a.Route.Id==bestRoute)lines.Add("Ưu tiên có xét hạng bài và lõi phù hợp.");
         lines.Add("Điểm khớp đội hình, không dự báo kết quả trận.");
         lines.Add("Bấm để xem sơ đồ và trang bị.");
@@ -45,8 +53,11 @@ sealed partial class OverlayManager
         {
             var unit=a.Units.First(u=>u.Id==offer);
             var cost=data.GetProperty("units").GetProperty(offer).GetProperty("cost").GetInt32();
-            return (unit.Stars>0?"Mua thêm ":"Mua ")+UnitName(offer)+$" · {cost} vàng"+
-                (offer==a.Route.Carry?" · Chủ lực":unit.Current?" · Khung hiện tại":" · Giữ cho cuối trận");
+            int need=a.Units.Count(u=>u.Current);
+            int have=a.Units.Count(u=>u.Current && u.Stars>0);
+            string why=unit.Stars>0?$"Nâng {unit.Stars+1}★":!unit.Current?"Giữ cho cuối trận":
+                a.Level>0?$"Khung {have}/{need} → {have+1}/{need}":offer==a.Route.Carry?"Chủ lực":"Khung chính";
+            return (unit.Stars>0?"Mua thêm ":"Mua ")+UnitName(offer)+$" · {cost} vàng · {why}";
         }
         var bench=a.Units.Where(u=>u.Where==Source.Bench&&u.Current)
             .OrderByDescending(u=>u.Id==a.Route.Carry).ThenByDescending(u=>u.Stars).FirstOrDefault();
@@ -74,14 +85,15 @@ sealed partial class OverlayManager
         bool best=route.Id==bestRoute && (a.Percent>0||preferredAugment.Length>0);
         var body=new StackPanel();
         var line=new DockPanel();
-        var pin=ButtonText("Ghim","Theo dõi "+route.Name,()=>{CloseProgress();ChooseComp(route.Id);},best);
+        var pin=ButtonText("Ghim","Theo dõi "+route.Name,()=>{CloseProgress();ChooseComp(route.Id);});
         pin.Width=49;
         pin.VerticalAlignment=VerticalAlignment.Center;
         DockPanel.SetDock(pin,Dock.Right);
         line.Children.Add(pin);
         var score=GuideLine(evidence?a.Percent+"%":"—",17,best?Gold:White,true);
         score.Margin=new Thickness(4,0,10,0);
-        score.ToolTip=Explain(a);
+        score.MinWidth=44;
+        score.TextAlignment=TextAlignment.Right;
         DockPanel.SetDock(score,Dock.Right);
         line.Children.Add(score);
         var portrait=PreviewIcon(route.Carry,data.GetProperty("units").GetProperty(route.Carry),32);
@@ -93,9 +105,8 @@ sealed partial class OverlayManager
         title.Children.Add(tier);
         title.Children.Add(GuideLine(UnitName(route.Carry)+"  ·  "+route.Style.Replace("lvl ","Roll "),13,White,true));
         text.Children.Add(title);
-        string counts=$"Sân {a.Count(Source.Field)}   Chờ {a.Count(Source.Bench)}   Shop {a.Count(Source.Shop)}";
-        if(a.Count(Source.Purchased)>0)counts+=$"   Đã mua {a.Count(Source.Purchased)}";
-        text.Children.Add(GuideLine(counts,11.5,Muted));
+        var counts=GuideLine("",11.5,Muted);
+        text.Children.Add(counts);
         line.Children.Add(text);
         body.Children.Add(line);
         var bar=new Grid{Height=3,Margin=new Thickness(2,4,2,3),Background=ColorOf("#334658")};
@@ -103,14 +114,15 @@ sealed partial class OverlayManager
         bar.ColumnDefinitions.Add(new(){Width=new GridLength(100-a.Percent,GridUnitType.Star)});
         bar.Children.Add(new Border{Background=ColorOf(best?Gold:"#80ADEF"),CornerRadius=new CornerRadius(2)});
         body.Children.Add(bar);
-        var action=GuideLine(evidence||preferredAugment.Length>0||a.NeedsAugment?NextMove(a):"Chờ dữ liệu sân, hàng chờ và shop",12,
-            a.NeedsAugment||a.Buys.Length>0?Amber:best?Gold:Muted,true);
+        var action=GuideLine("",12,Muted,true);
         action.Margin=new Thickness(2,0,1,0);
         body.Children.Add(action);
         var card=Tile(body,best?"#1A3439":"#192736",best?"#3D897D":"#293B4D",7,6);
         card.Cursor=Cursors.Hand;
         card.Margin=new Thickness(0,5,2,0);
-        card.ToolTip=new TextBlock{Text=Explain(a),MaxWidth=300,TextWrapping=TextWrapping.Wrap};
+        var detail=new TextBlock{MaxWidth=300,TextWrapping=TextWrapping.Wrap};
+        card.ToolTip=detail;
+        cardViews[route.Id]=new(card,score,counts,action,bar,detail);
         card.MouseLeftButtonDown+=(_,e)=>
         {
             e.Handled=true;
@@ -122,38 +134,102 @@ sealed partial class OverlayManager
         return card;
     }
 
+    void UpdateRosterSummary()
+    {
+        if(rosterSummary==null)return;
+        var stable=field.Stable.ToArray();
+        int bench=stable.Count(t=>t.Position.Bench), board=stable.Length-bench;
+        int unknown=stable.Count(t=>t.Unit==null), inferred=stable.Count(t=>t.Unit!=null && !t.Verified);
+        string summary=stable.Length==0?"Đang dò thanh máu · Alt + D để gán tên":
+            $"Sân {board}    Chờ {bench}    "+(unknown>0?$"{unknown} chưa rõ · Chọn Quân":
+            inferred>0?$"{inferred} tên dự đoán · Alt + D để sửa":"Đã xác nhận · Alt + D để sửa");
+        if(rosterSummary.Text!=summary)rosterSummary.Text=summary;
+        if(liveFaces==null)return;
+        var named=stable.Where(t=>t.Unit!=null).OrderBy(t=>t.Position.Bench).ThenBy(t=>t.Unit).ToArray();
+        string key=string.Join("|",named.Select(t=>$"{t.Unit}/{t.Position.Bench}/{t.Verified}"));
+        if(key==faceKey)return;
+        faceKey=key;
+        liveFaces.Children.Clear();
+        if(named.Length==0)
+        {
+            liveFaces.Children.Add(GuideLine("Chưa xác định được tên tướng",11,Muted));
+            return;
+        }
+        int size=Math.Clamp(259/named.Length-4,10,19);
+        foreach(bool waiting in new[]{false,true})
+        {
+            var group=named.Where(t=>t.Position.Bench==waiting).ToArray();
+            if(group.Length==0)continue;
+            var legend=GuideLine(waiting?"Chờ":"Sân",11,waiting?Amber:Gold,true);
+            legend.Margin=new Thickness(waiting?7:0,0,3,0);
+            liveFaces.Children.Add(legend);
+            foreach(var t in group)
+            {
+                var face=PreviewIcon(t.Unit!,data.GetProperty("units").GetProperty(t.Unit!),size);
+                face.ToolTip=UnitName(t.Unit!)+(t.Verified?" · Đã xác nhận":" · Dự đoán");
+                liveFaces.Children.Add(face);
+            }
+        }
+    }
+
+    void UpdateWatchCards()
+    {
+        if(watchRows==null)return;
+        int owned=OwnedRoster().Length;
+        bool evidence=owned>0 || offers.Length>0;
+        UpdateRosterSummary();
+        watchLegend!.Text=$"{suggestions.Length} hướng  ·  % khả thi";
+        rosterCaption!.Text=$"Quân · {owned}";
+        foreach(var a in suggestions)
+        {
+            if(!cardViews.ContainsKey(a.Route.Id))watchRows.Children.Add(WatchCard(a,evidence));
+            var view=cardViews[a.Route.Id];
+            bool best=a.Route.Id==bestRoute && (a.Percent>0||preferredAugment.Length>0);
+            view.Card.Background=ColorOf(best?"#1A3439":"#192736");
+            view.Card.BorderBrush=ColorOf(best?"#3D897D":"#293B4D");
+            view.Score.Text=evidence?a.Percent+"%":"—";
+            view.Score.Foreground=ColorOf(best?Gold:White);
+            view.Counts.Text=$"Sân {a.Count(Source.Field)}   Chờ {a.Count(Source.Bench)}   Shop {a.Count(Source.Shop)}"+
+                (a.Count(Source.Purchased)>0?$"   ? {a.Count(Source.Purchased)}":"");
+            view.Meter.ColumnDefinitions[0].Width=new GridLength(a.Percent,GridUnitType.Star);
+            view.Meter.ColumnDefinitions[1].Width=new GridLength(100-a.Percent,GridUnitType.Star);
+            ((Border)view.Meter.Children[0]).Background=ColorOf(best?Gold:"#80ADEF");
+            view.Action.Text=evidence||preferredAugment.Length>0||a.NeedsAugment?NextMove(a):"Chờ dữ liệu sân, hàng chờ và shop";
+            view.Action.Foreground=ColorOf(a.NeedsAugment||a.Buys.Length>0?Amber:best?Gold:Muted);
+            view.Detail.Text=Explain(a);
+        }
+    }
+
     void AddWatchCards(StackPanel column)
     {
-        var known=OwnedRoster();
-        bool evidence=known.Length>0 || offers.Length>0;
-        var rows=new StackPanel();
-        var scroll=new ScrollViewer { Content=rows, HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
+        watchRows=new StackPanel();
+        var scroll=new ScrollViewer { Content=watchRows, HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility=ScrollBarVisibility.Auto, MaxHeight=frame.Height is >0 and <900?246:328 };
-        Border? top=null;
-        foreach(var pick in suggestions)
-        {
-            var card=WatchCard(pick,evidence);
-            if(pick.Route.Id==bestRoute)top=card;
-            rows.Children.Add(card);
-        }
         scroll.ScrollChanged+=(_,_)=>{if(scroll.IsLoaded)scoutingOffset=scroll.VerticalOffset;};
         scroll.ScrollToVerticalOffset(scoutingOffset);
         var controls=new DockPanel{Margin=new Thickness(1,5,0,0)};
-        var roster=ButtonText($"Quân · {known.Length}","Sửa sao hoặc báo đã bán · Alt + D để gán tướng",ShowScoutRoster);
+        rosterCaption=Center("",12,White);
+        var roster=Control(rosterCaption,"Sửa sao hoặc báo đã bán · Alt + D để gán tướng",ShowScoutRoster);
         DockPanel.SetDock(roster,Dock.Right);
         controls.Children.Add(roster);
-        if(top!=null && (evidence||preferredAugment.Length>0) && suggestions.Length>2)
-        {
-            var best=ButtonText("Ưu tiên","Đến bài đang được ưu tiên",()=>top.BringIntoView());
-            best.Margin=new Thickness(0,0,4,0);
-            DockPanel.SetDock(best,Dock.Right);
-            controls.Children.Add(best);
-        }
-        var legend=GuideLine($"{suggestions.Length} hướng  ·  % khả thi",12,Muted,true);
+        var best=ButtonText("Ưu tiên","Đến bài đang được ưu tiên",()=>cardViews.GetValueOrDefault(bestRoute)?.Card.BringIntoView());
+        best.Margin=new Thickness(0,0,4,0);
+        DockPanel.SetDock(best,Dock.Right);
+        controls.Children.Add(best);
+        var legend=watchLegend=GuideLine("",12,Muted,true);
         legend.ToolTip="70% khung hiện tại + 30% bài hoàn chỉnh.\nSân 100 · Chờ 90 · Đã mua chưa rõ vị trí 75 · Shop 40.\nChủ lực tính gấp đôi. Còn thiếu sao trừ 5–10 điểm mỗi tướng.\nƯu tiên có xét thêm tier và lõi. Khi chọn lõi, dùng shop gần nhất.";
         controls.Children.Add(legend);
         column.Children.Add(controls);
+        rosterSummary=GuideLine("",12,Gold);
+        rosterSummary.Cursor=Cursors.Hand;
+        rosterSummary.MouseLeftButtonDown+=(_,e)=>{e.Handled=true;ShowScoutRoster();};
+        column.Children.Add(rosterSummary);
+        faceKey="-";
+        liveFaces=new StackPanel{Orientation=Orientation.Horizontal,Cursor=Cursors.Hand,ClipToBounds=true,Height=23};
+        liveFaces.MouseLeftButtonDown+=(_,e)=>{e.Handled=true;ShowScoutRoster();};
+        column.Children.Add(liveFaces);
         column.Children.Add(scroll);
+        UpdateWatchCards();
     }
 
     void ShowScoutRoster()
@@ -161,8 +237,19 @@ sealed partial class OverlayManager
         if(progressMenu.IsVisible){CloseProgress();return;}
         var body=new StackPanel();
         body.Children.Add(Txt("Tướng đã ghi nhận",14,Gold,true));
-        body.Children.Add(BodyText("Trỏ thanh máu xanh và nhấn Alt + D để xác nhận tướng. Dấu ? là vị trí suy từ lượt mua.",12));
+        body.Children.Add(BodyText("Alt + D trên thanh máu để sửa tên. Dấu ? là tên tự suy ra. Các vị trí dưới đây đếm theo chiều từ trái sang.",12));
         var list=new StackPanel();
+        foreach(bool bench in new[]{false,true})
+        {
+            int i=0;
+            foreach(var t in field.Visible.Where(t=>t.Position.Bench==bench).OrderBy(t=>t.Position.X))
+            {
+                i++;
+                if(t.Unit!=null)continue;
+                string label=(bench?"Chờ ":"Sân ")+i+" · Gán tên";
+                list.Children.Add(ButtonText(label,"Chọn tướng tại vị trí này",()=>OpenWearer(t,progressMenu.Left,progressMenu.Top)));
+            }
+        }
         foreach(string id in OwnedRoster())
         {
             var t=field.Known.Where(t=>t.Unit==id).OrderBy(t=>t.Position.Bench).FirstOrDefault();

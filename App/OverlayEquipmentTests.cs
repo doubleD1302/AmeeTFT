@@ -40,6 +40,41 @@ sealed partial class OverlayManager
         tracker.Assign(tracker.Visible.Last(),tank);
         tracker.Observe([],900);tracker.Observe([],1500);tracker.Observe([],2100);
         if(tracker.Known.Any())throw new Exception("Removed units still equipped");
+        tracker.Clear();
+        tracker.Observe([unarmed],10);
+        tracker.Observe([unarmed],510);
+        tracker.Purchase([mage],600);
+        tracker.Observe([empty],700);
+        tracker.Purchase([tank],800);
+        tracker.Observe([empty,empty with {X=820}],1050);
+        tracker.Observe([empty,empty with {X=820}],1460);
+        if(tracker.Known.Count()!=2 || tracker.Known.First(t=>t.Unit==mage).Position.X!=640 ||
+            tracker.Known.First(t=>t.Unit==tank).Position.X!=820)
+            throw new Exception("Combat movement cancelled consecutive bench purchases");
+        tracker.Clear();
+        tracker.Observe([],10);
+        tracker.MissingOffer(mage,100);
+        tracker.Observe([],500);
+        if(tracker.Known.Any())throw new Exception("Shop alone assigned a bench slot");
+        tracker.Observe([empty],600);
+        tracker.Observe([empty],1000);
+        if(tracker.Known.Single().Unit!=mage)throw new Exception("Shop and bench evidence not combined");
+        tracker.Observe([],1400);tracker.Observe([],1800);
+        if(tracker.Known.Single().Unit!=mage)throw new Exception("Transient occlusion discarded the unit");
+        tracker.Clear();
+        var a=unarmed with {Look=[1f,0f]};
+        var b=empty with {Look=[0f,1f]};
+        tracker.Observe([a,b],1);tracker.Observe([a,b],401);
+        tracker.Assign(tracker.Visible.First(),tank);
+        tracker.Assign(tracker.Visible.Last(),mage);
+        tracker.Observe([a with {Look=b.Look},b with {Look=a.Look}],801);
+        if(tracker.Known.Single(t=>t.Unit==mage).Position.Bench)throw new Exception("Unarmed swap missed");
+
+        ResetOfferFilter();
+        string[] row=["ashe","gnar","annie","lux","varus"];
+        if(!AcceptOffers(row,10000)||AcceptOffers(row[..4],10100)||!AcceptOffers(row,10200))
+            throw new Exception("Brief shop occlusion was not filtered");
+        ResetOfferFilter();
 
         void Twice(Sample s){ObserveEquipment(s);ObserveEquipment(s);}
         ResetProgress();

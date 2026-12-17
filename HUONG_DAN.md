@@ -1,13 +1,15 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.20.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
+**Bản thử nghiệm 0.21.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
 
 **Khi chưa ghim bài**, bảng **Gợi ý đội hình** bắt đầu với hai hướng chơi từ tier B trở lên. Khi có thêm hướng phù hợp, thẻ mới được thêm bên dưới. Các thẻ cũ giữ nguyên thứ tự khi bạn mua tướng, đổi shop, lên cấp hoặc chọn lõi. Cuộn để xem các thẻ còn lại. Bấm **Ưu tiên** để đến bài được đề xuất, **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện. Danh sách kết thúc khi bạn ghim bài hoặc kết thúc trận.
 
 - **% khả thi** đo mức khớp với giáo án. Điểm gồm 70% khung ở cấp hiện tại và 30% đội hình hoàn chỉnh. Khi chưa đọc được cấp, bảng chỉ dùng đội hình hoàn chỉnh. Dấu **—** nghĩa là chưa có dữ liệu. Điểm này không dự báo tỷ lệ thắng hay xác suất roll ra tướng.
 - Trong mỗi khung, chủ lực có trọng số gấp đôi. Từng tướng được tính một lần theo nguồn tốt nhất. Trên sân được 100 điểm, hàng chờ 90, đã mua nhưng chưa rõ vị trí 75, đang bán trong shop 40, chưa thấy 0. Tướng đã có nhưng chưa đủ sao theo mục tiêu bị trừ 10 điểm ở 1 sao hoặc 5 điểm ở 2 sao. Hạng bài và lõi có thể thay đổi thứ tự ưu tiên nhưng không cộng vào phần trăm.
 - Dòng **Sân · Chờ · Shop** đếm tướng khớp với một trong hai khung. Rê lên thẻ để xem từng tên, tướng còn thiếu và điểm của hai khung. Khi chọn lõi, điểm dùng shop gần nhất và tạm ngưng gợi ý mua. Bảng có thể đánh dấu tối đa ba tướng nên mua trong shop.
-- Trỏ vào thanh máu xanh và nhấn **Alt + D** để gán hoặc sửa tên ngay cả trước khi ghim. **Quân** cho phép sửa số sao và báo **Đã bán** khi bán hết một tướng. Nhật ký mua có thể còn tướng đã bán. Dấu **?** cho biết vị trí suy từ lượt mua.
+- Hàng chân dung **Sân** và **Chờ** hiển thị tướng đã có tên. Dòng phía trên đếm cả các thanh máu chưa xác định được. Mở **Quân** rồi chọn vị trí chưa rõ hoặc trỏ thanh máu xanh và nhấn **Alt + D** để gán tên. **Quân** cũng cho phép sửa sao và báo **Đã bán** khi bán hết một tướng.
+- Tên có dấu **?** là dự đoán. Amee đối chiếu lượt mua với thanh máu mới, thẻ biến mất khỏi shop và màu trang phục của tướng đã biết trong cùng trận. Các quân giống nhau, đánh nhau, đổi chỗ nhanh hoặc bị che có thể gây nhầm lẫn. Các mẫu màu được xóa khi kết thúc trận.
+- Khi bộ nhớ Windows sắp cạn, Amee giảm nhịp hoặc tạm dừng đọc màn hình, giữ lại gợi ý gần nhất và tự thử lại. Thu nhỏ cửa sổ Amee khi chơi để giảm bộ nhớ giao diện thư viện.
 - Khi chọn nâng cấp, dòng **Ưu tiên** đề xuất một lõi theo hạng và độ phù hợp với các hướng chơi. Viền vàng ở đáy thẻ đánh dấu lựa chọn này. Nếu tên khó đọc, ứng dụng đối chiếu biểu tượng với ảnh có sẵn. Các biến thể trùng ảnh có thể cần thêm tên hoặc mốc vòng để phân biệt.
 - Bấm vào thẻ để xem trước hoặc **Ghim** để theo dõi. Khi đã ghim, bảng tướng tự mở ở đầu trận. Bỏ ghim để trở lại gợi ý.
 - Để thử hướng khác mà vẫn giữ bài đã ghim, nhấn **Alt + Q** để ẩn bảng tướng, rồi chọn **Gợi ý bài**. Bấm **Bài ghim** hoặc nhấn **Alt + Q** lần nữa để quay lại.
@@ -94,7 +96,7 @@ Bảng đi chợ tự mở trong trận thường khi nhận diện vòng 2-4, 3
 
 - AmeeTFT tự ghi nhận khi game báo mua tướng hoặc nâng sao. Khi đạt mục tiêu, chân dung mờ đi và khung mua tướng biến mất. Đổi cửa hàng không tăng số sao. Sang trận mới, tiến độ được đặt lại.
 - Ở mốc hiện tại của trận thường, sơ đồ ưu tiên tướng đã xác định trên sân rồi chọn từ những tướng đã ghi nhận. Amee xét số ô, tầm đánh, vai trò, sao, trang bị và mốc tộc hệ. H1 là hàng trước, C1 là cột ngoài cùng bên trái. **A+** mở phần giải thích. Nếu chưa ghi nhận tướng nào, bảng ghi rõ **Sơ đồ mẫu**.
-- Bấm **Đồ** để xem kho và trang bị trên từng tướng ở sân hoặc hàng chờ. Biểu tượng phải khớp qua hai lần đọc liên tiếp. Tên có dấu **?** được suy ra khi một lần mua khớp với một thanh máu mới trên hàng chờ. Khi thiếu dữ liệu, bấm **Gán tên** hoặc trỏ vào thanh máu xanh và nhấn **Alt + D** khi bảng ghim đang hiện. Có thể gán cả tướng chưa cầm đồ. Chọn **Bỏ liên kết** để gỡ tên khỏi nhóm đồ.
+- Bấm **Đồ** để xem kho và trang bị trên từng tướng ở sân hoặc hàng chờ. Biểu tượng phải khớp qua hai lần đọc liên tiếp. Khi thiếu dữ liệu, bấm **Gán tên** hoặc trỏ vào thanh máu xanh và nhấn **Alt + D** khi bảng ghim đang hiện. Có thể gán cả tướng chưa cầm đồ. Chọn **Bỏ liên kết** để gỡ tên khỏi nhóm đồ.
 - Gợi ý ghép đồ xét cả mảnh tướng đang cầm và mảnh trong kho. Ví dụ, nếu Malzahar cầm Gậy Quá Khổ và kho có Găng Đấu Tập, bảng có thể gợi ý Găng Bảo Thạch. Bấm **Sân** để trở về sơ đồ. Chuột phải vào chân dung trên sơ đồ gợi ý để chỉnh sao hoặc chọn **Đã bán hết**.
 - Thanh máu bị che, đổi chỗ nhiều quân cùng lúc hoặc nhiều tướng cầm đồ giống nhau có thể khiến liên kết bị mất hay sai. Kiểm tra lại trong **Đồ** sau khi đổi quân.
 - Nếu vừa bán tướng, game thiếu sự kiện hoặc biểu tượng bị che, số sao và trang bị có thể chưa khớp. Để sửa, nhấn **Alt + W** mở khóa, bấm chuột phải vào chân dung hoặc ô đồ trên bảng ghim rồi chọn giá trị đúng. Nhấn **Alt + W** để khóa lại.

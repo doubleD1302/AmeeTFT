@@ -29,7 +29,15 @@ sealed partial class OverlayManager : IDisposable
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref Pt p);
     [StructLayout(LayoutKind.Sequential)] struct Rect32 { public int L, T, R, B; }
     [StructLayout(LayoutKind.Sequential)] struct Pt { public int X, Y; }
-    static Brush ColorOf(string s) => (Brush)new BrushConverter().ConvertFromString(s)!;
+    static readonly Dictionary<string,Brush> brushes=[];
+    static Brush ColorOf(string s)
+    {
+        if(brushes.TryGetValue(s,out var existing))return existing;
+        var brush=(Brush)new BrushConverter().ConvertFromString(s)!;
+        brush.Freeze();
+        if(brushes.Count<160)brushes[s]=brush;
+        return brush;
+    }
     static TextBlock Txt(string s, double size = 13, string color = "#F1F1F2", bool bold = false) => new()
     {
         Text = s,
@@ -67,8 +75,14 @@ sealed partial class OverlayManager : IDisposable
             string path = Path.Combine(Program.Www, "img", id + ".png");
             if (!icons.TryGetValue(path, out var bitmap) && File.Exists(path))
             {
-                bitmap = new BitmapImage(new Uri(path));
+                bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.DecodePixelWidth=88;
+                bitmap.CacheOption=BitmapCacheOption.OnLoad;
+                bitmap.UriSource=new Uri(path);
+                bitmap.EndInit();
                 bitmap.Freeze();
+                if(icons.Count>=240)icons.Remove(icons.Keys.First());
                 icons[path] = bitmap;
             }
             im.Source = bitmap;
@@ -386,7 +400,13 @@ sealed partial class OverlayManager : IDisposable
             page=fallbackPage;
             if (Scouting) DrawSelector();
         }
-        if (active && !focused) { generation++; ResetAugmentHud(); }
+        if (active && (!focused || !inMatch))
+        {
+            generation++;
+            ResetAugmentHud();
+            ReleaseScanBuffers();
+            if(!inMatch){icons.Clear();splashImages.Clear();}
+        }
         if (!active && focused) levelScan.Next = roundScan.Next = shopScan.Next = 0;
         if (!inMatch || entered)
         {
@@ -1083,8 +1103,10 @@ sealed partial class OverlayManager : IDisposable
     static void Snapshot(Window window,string name)
     {
         var root=(FrameworkElement)window.Content;
+        root.UpdateLayout();
         root.Measure(new Size(window.Width, double.PositiveInfinity));
         root.Arrange(new Rect(0,0,window.Width,root.DesiredSize.Height));
+        root.UpdateLayout();
         var bmp=new RenderTargetBitmap((int)Math.Ceiling(window.Width),(int)Math.Ceiling(root.ActualHeight),96,96,PixelFormats.Pbgra32);
         bmp.Render(root);
         WriteSnapshot(name, bmp);

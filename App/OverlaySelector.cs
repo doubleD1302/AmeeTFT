@@ -109,13 +109,14 @@ sealed partial class OverlayManager
     {
         var handle = new WindowInteropHelper(selector).EnsureHandle();
         SetWindowLong(handle, -20, (GetWindowLong(handle, -20) | 0x08000000) & ~0x20);
-        selector.Width = menuOpen ? 403 : visible ? ActionsWidth : 163;
         if (!menuOpen && Scouting)
         {
-            selector.Content = SuggestionPanel();
+            var next=SuggestionPanel();
+            if(!ReferenceEquals(selector.Content,next))selector.Content=next;
             PositionSelector();
             return;
         }
+        selector.Width = menuOpen ? 403 : visible ? ActionsWidth : 163;
         if (!menuOpen)
         {
             var launch = ButtonText(visible ? "Thư viện" : "Tất cả đội hình ↗", "Mở thư viện đội hình trong AmeeTFT", OpenMainComps, true);

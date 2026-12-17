@@ -24,6 +24,7 @@ sealed partial class OverlayManager
         readGear.Clear();
         ignoredGear.Clear();
         field.Clear();
+        rosterFingerprint=null;
         gearView=false;
         lastReadAt=itemScan.Next=0;
     }
@@ -33,9 +34,9 @@ sealed partial class OverlayManager
         if (!(Scouting || visible && Ready) || labelMode || carouselOpen || augmentTracker.Active ||
             itemVision is not {} vision || w<h || w>5120 || h>2880 || progressMenu.IsVisible) return;
         int top=h/6, width=w*9/10, height=h*77/100-top;
-        StartScan<ItemVision.Reading?>(itemScan,w,h,520,(window,_) =>
+        StartScan<ItemVision.Reading?>(itemScan,w,h,420,(window,reader) =>
         {
-            var pixels=LevelReader.CaptureVisible(window,0,top,width,height);
+            var pixels=reader.CaptureVisible(window,0,top,width,height);
             return Task.FromResult(pixels==null?null:vision.Read(pixels,width,top,h));
         }, sample =>
         {
@@ -55,11 +56,23 @@ sealed partial class OverlayManager
         }
         pendingRack=sample.Rack;
         if(!changed)return;
+        var known=field.Known.OrderBy(t=>t.Unit).ThenBy(t=>t.Position.Bench)
+            .Select(t=>$"{t.Unit}:{t.Position.Bench}:{t.Verified}:"+string.Join(",",t.Gear));
+        string fingerprint=string.Join("|",known);
+        if(!Scouting)fingerprint+="/"+string.Join(",",rack)+"/"+string.Join("|",field.Visible
+            .Where(t=>t.Unit==null && t.Gear.Length>0).Select(t=>string.Join(",",t.Gear)));
+        if(fingerprint==rosterFingerprint)
+        {
+            if(Scouting)UpdateRosterSummary();
+            return;
+        }
+        rosterFingerprint=fingerprint;
         ignoredGear.RemoveWhere(slot=>!field.GearFor(slot.Unit).Contains(slot.Target));
         tipLayout=default;
         if(visible && Ready)DrawPanel();
         else if(Scouting){suggestionKey="";RefreshSuggestions();}
     }
+    string? rosterFingerprint;
 
     string[] Equipped(string id)
     {

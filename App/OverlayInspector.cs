@@ -41,6 +41,7 @@ sealed partial class OverlayManager
             if (!File.Exists(path)) return new Border();
             image = new BitmapImage(new Uri(path));
             image.Freeze();
+            if(splashImages.Count>=12)splashImages.Remove(splashImages.Keys.First());
             splashImages.Add(id, image);
         }
         return new Border

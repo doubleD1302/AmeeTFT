@@ -287,7 +287,7 @@ sealed partial class OverlayManager
         }
         foreach(string id in OwnedRoster().Where(id=>!seen.Contains(id)&&Equipped(id).Length>0))
             Row(UnitName(id)+" · Đã ghi",id,Equipped(id),true);
-        var help=BodyText("Bấm một dòng để gán tên. Dấu ? là tên suy từ lượt mua. Alt + D trên thanh máu để sửa.",12);
+        var help=BodyText("Bấm một dòng để gán tên. Dấu ? là tên tự suy ra. Alt + D trên thanh máu để sửa.",12);
         help.Margin=new Thickness(12,4,12,8);stack.Children.Add(help);
         return stack;
     }

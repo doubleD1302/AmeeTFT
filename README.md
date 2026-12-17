@@ -8,7 +8,9 @@ Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc 
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
 
-## Overlay 0.20.0
+## Overlay 0.21.0
+
+Bảng trước khi ghim giữ nguyên các thẻ khi điểm thay đổi, lọc các lần đọc hụt trong shop và đối chiếu tướng đã biết với thanh máu mới. Các vùng HUD dùng chung bộ nhận dạng chữ và tái sử dụng bộ đệm. Khi Windows thiếu bộ nhớ, ứng dụng tự giảm nhịp quét.
 
 Danh mục có 361 lõi với hạng S–D. Thư viện và overlay dùng chung quy tắc chọn đội hình trong `App/www/augment-fit.js`. Hạng lấy từ bảng MetaTFT. AmeeTFT tự gợi ý bài dựa trên hiệu ứng lõi, tộc hệ, trang bị và lối chơi.
 

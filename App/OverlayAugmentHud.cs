@@ -311,7 +311,7 @@ sealed partial class OverlayManager
     static async Task<CardRead> ReadAugmentHud(IntPtr window,LevelReader ocr,AugmentVision vision,int w,int h,string stage,bool retry)
     {
         int x=w/8, y=h/4, width=w*3/4, height=h*54/100-y;
-        var pixels=LevelReader.CaptureVisible(window,x,y,width,height);
+        var pixels=ocr.CaptureVisible(window,x,y,width,height);
         if (pixels==null) return new([],[]);
         return await ReadCardPixels(ocr,vision,pixels,x,y,width,w,h,stage,retry);
     }
@@ -327,14 +327,14 @@ sealed partial class OverlayManager
             try
             {
                 if (!retry)
-                    words = await ocr.ReadRegionPixels(pixels[((top-y)*width*4)..],x,top,width,
-                        height-(top-y),w<=1750 ? 2 : 1);
+                    words = await ocr.ReadRegionPixels(pixels,x,top,width,
+                        height-(top-y),w<=1750 ? 2 : 1,(top-y)*width*4);
                 else
                 {
                     // Isolate each title so neighbouring words cannot merge across the gutters.
                     double pitch=Math.Min(w*.25,h*.398);
                     int strip=(int)(pitch*.78), rows=height-(top-y);
-                    var region=new byte[strip*rows*4];
+                    var region=ocr.RetryStrip(strip*rows*4);
                     var lines=new List<HudWord[]>();
                     for (int slot=0;slot<3;slot++)
                     {

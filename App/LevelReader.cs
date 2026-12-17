@@ -31,7 +31,26 @@ sealed class LevelReader
         public short Planes,Depth;
         public int Compression,ImageSize,Xppm,Yppm,Used,Important;
     }
-    static byte[]? Capture(IntPtr window,int x,int y,int width,int height)
+    // Owned by a single scan until commit. Avoid allocating a multi-MB frame
+    // or a fresh LOH-sized name band on every tick.
+    byte[] frame=[],probe=[],gray=[],retryStrip=[];
+    SoftwareBitmap? textBitmap;
+    static byte[] Exact(ref byte[] buffer,int size)
+    {
+        if(buffer.Length!=size)buffer=GC.AllocateUninitializedArray<byte>(size);
+        return buffer;
+    }
+    public byte[] RetryStrip(int size)=>Exact(ref retryStrip,size);
+    public void Trim()
+    {
+        frame=probe=gray=retryStrip=[];
+        textBitmap?.Dispose();
+        textBitmap=null;
+        lastWords=[];
+        reuseUntil=0;
+        engine=null;
+    }
+    static byte[]? Capture(IntPtr window,int x,int y,int width,int height,ref byte[] buffer)
     {
         var source=GetDC(window);
         if (source==IntPtr.Zero) return null;
@@ -45,7 +64,7 @@ sealed class LevelReader
             if (bitmap==IntPtr.Zero || bytes==IntPtr.Zero) return null;
             old=SelectObject(dc,bitmap);
             if (old==IntPtr.Zero || !BitBlt(dc,0,0,width,height,source,x,y,0x00CC0020) || !GdiFlush()) return null;
-            var pixels=new byte[width*height*4];
+            var pixels=Exact(ref buffer,checked(width*height*4));
             Marshal.Copy(bytes,pixels,0,pixels.Length);
             return pixels;
         }
@@ -83,7 +102,8 @@ sealed class LevelReader
         return result;
     }
 
-    OcrEngine? engine;
+    // Live scans share a serialized OCR lane. One engine keeps a single language model.
+    static OcrEngine? engine;
     public bool Unavailable { get; private set; }
     OcrEngine? Engine()
     {
@@ -148,12 +168,13 @@ sealed class LevelReader
 
     // Read the composed display while TFT is foreground. Some graphics backends
     // leave the window DC blank even though its HUD is visible on the screen.
-    internal static byte[]? CaptureVisible(IntPtr window, int x, int y, int width, int height)
+    internal byte[]? CaptureVisible(IntPtr window, int x, int y, int width, int height,bool small=false)
     {
-        if (GetForegroundWindow() != window) return null;
+        if (width<=0 || height<=0 || (long)width*height>9_000_000 || GetForegroundWindow()!=window)return null;
+        ref byte[] buffer=ref (small ? ref probe : ref frame);
         var origin = new ScreenPoint { X = x, Y = y };
-        return (ClientToScreen(window, ref origin) ? Capture(IntPtr.Zero, origin.X, origin.Y, width, height) : null)
-            ?? Capture(window, x, y, width, height);
+        return (ClientToScreen(window, ref origin) ? Capture(IntPtr.Zero, origin.X, origin.Y, width, height,ref buffer) : null)
+            ?? Capture(window, x, y, width, height,ref buffer);
     }
 
     internal readonly record struct LevelSample(int Value, Int32Rect Region);
@@ -213,7 +234,7 @@ sealed class LevelReader
             int w = Math.Clamp(height / 42, 18, 96), h = Math.Clamp(height / 42, 17, 92);
             int x = Math.Clamp((int)(ax * width) - w / 2, 0, width - w);
             int y = Math.Clamp((int)(ay * height) - h / 2, 0, height - h);
-            var pixels = CaptureVisible(window, x, y, w, h);
+            var pixels = CaptureVisible(window, x, y, w, h,true);
             if (pixels != null)
             {
                 var digit = await ReadPixels(pixels, w, h, true, Math.Clamp(115 / h, 2, 6));
@@ -240,32 +261,57 @@ sealed class LevelReader
     }
 
     internal record HudWord(string Text, Rect Bounds);
+    (int X,int Y,int W,int H,int Scale,ulong Hash) lastText;
+    long reuseUntil;
+    HudWord[][] lastWords=[];
     public async Task<HudWord[][]> ReadRegion(IntPtr window, int x, int y, int w, int h, int scale = 1)
     {
         var pixels = CaptureVisible(window, x, y, w, h);
-        return pixels == null ? [] : await ReadRegionPixels(pixels, x, y, w, h, scale);
+        if(pixels==null)return [];
+        // Static labels do not warrant an OCR call for every frame.
+        ulong hash=14695981039346656037UL;
+        for(int p=0;p<pixels.Length;p+=4)
+            if(pixels[p+1]>145 && pixels[p+2]>155)hash=unchecked((hash^(uint)p)*1099511628211UL);
+        var key=(x,y,w,h,scale,hash);
+        if(lastText==key && Environment.TickCount64<reuseUntil)return lastWords;
+        var words=await ReadRegionPixels(pixels,x,y,w,h,scale);
+        lastText=key;
+        lastWords=words;
+        reuseUntil=Environment.TickCount64+(words.Length==0?850:1600);
+        return words;
     }
 
-    internal async Task<HudWord[][]> ReadRegionPixels(byte[] pixels, int x, int y, int w, int h, int scale)
+    internal async Task<HudWord[][]> ReadRegionPixels(byte[] pixels, int x, int y, int w, int h, int scale,int offset=0)
     {
+        if(w<=0 || h<=0 || offset<0 || scale<1 || (long)w*h>(pixels.Length-offset)/4)return [];
         var ocr = Engine();
         if (ocr == null) return [];
         double ratio = Math.Min(scale, (double)OcrEngine.MaxImageDimension / Math.Max(w, h));
-        int width = (int)(w * ratio), height = (int)(h * ratio);
+        ratio=Math.Min(ratio,Math.Sqrt(1_350_000d/w/h));
+        int width = Math.Max(1,(int)(w * ratio)), height = Math.Max(1,(int)(h * ratio));
         double sx = (double)w / width, sy = (double)h / height;
-        var mono = new byte[width * height];
+        int size=width*height;
+        if(gray.Length<size)gray=GC.AllocateUninitializedArray<byte>(size);
+        var mono=gray;
         for (int row = 0; row < height; row++)
         {
             int srcRow = (int)(row * sy) * w, dest = row * width;
             for (int col = 0; col < width; col++)
             {
-                int p = (srcRow + (int)(col * sx)) * 4;
+                int p = offset+(srcRow + (int)(col * sx)) * 4;
                 int luma = (pixels[p] + pixels[p + 1] * 2 + pixels[p + 2]) / 4;
                 mono[dest + col] = (byte)Math.Clamp(485 - luma * 3, 0, 255);
             }
         }
-        using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(mono.AsBuffer(), BitmapPixelFormat.Gray8, width, height, BitmapAlphaMode.Ignore);
-        var result = await ocr.RecognizeAsync(bitmap);
+        var buffer=mono.AsBuffer(0,size);
+        if(textBitmap==null || textBitmap.PixelWidth!=width || textBitmap.PixelHeight!=height)
+        {
+            textBitmap?.Dispose();
+            textBitmap=null;
+            textBitmap=SoftwareBitmap.CreateCopyFromBuffer(buffer,BitmapPixelFormat.Gray8,width,height,BitmapAlphaMode.Ignore);
+        }
+        else textBitmap.CopyFromBuffer(buffer);
+        var result = await ocr.RecognizeAsync(textBitmap);
         return result.Lines.Select(line => line.Words.Select(word =>
         {
             var r = word.BoundingRect;

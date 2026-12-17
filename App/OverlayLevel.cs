@@ -91,32 +91,93 @@ sealed partial class OverlayManager
     }
     bool CanRead => active && gameActive &&
         !menuOpen && !editing && gameWindow!=IntPtr.Zero && GetForegroundWindow()==gameWindow;
-    // Each HUD region has its own OCR engine and at most one outstanding
-    // capture. A delayed shop or augment read cannot stall level confirmation.
+    [StructLayout(LayoutKind.Sequential)]
+    struct MemoryStatus
+    {
+        public uint Length,Load;
+        public ulong TotalPhysical,FreePhysical,TotalCommit,FreeCommit,TotalVirtual,FreeVirtual,Extended;
+    }
+    [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
+    readonly SemaphoreSlim scanGate=new(1,1);
+    long pauseScansUntil,nextMemoryCheck;
+    bool tightMemory;
+    static bool CriticalMemory(ulong freePhysical,ulong freeCommit)=>
+        freePhysical<256UL*1024*1024 || freeCommit<448UL*1024*1024;
+
+    void ReleaseScanBuffers()
+    {
+        foreach(var scan in new[]{itemScan,levelScan,shopScan,augmentScan,roundScan})
+            if(!scan.Busy)scan.Reader.Trim();
+        lastShop=default;
+    }
+    void BackOff(long now)
+    {
+        tightMemory=true;
+        pauseScansUntil=now+6500;
+        nextMemoryCheck=pauseScansUntil;
+        ReleaseScanBuffers();
+        icons.Clear();
+        splashImages.Clear();
+    }
+    bool AllowScan(long now)
+    {
+        if(now<pauseScansUntil)return false;
+        if(now>=nextMemoryCheck)
+        {
+            nextMemoryCheck=now+1500;
+            var mem=new MemoryStatus{Length=(uint)Marshal.SizeOf<MemoryStatus>()};
+            if(GlobalMemoryStatusEx(ref mem))
+            {
+                if(CriticalMemory(mem.FreePhysical,mem.FreeCommit)){BackOff(now);return false;}
+                tightMemory=mem.FreePhysical<850UL*1024*1024 || mem.FreeCommit<1200UL*1024*1024;
+            }
+        }
+        return true;
+    }
+
+    // At most one running capture/OCR and one pending request per HUD region.
+    // Re-check game focus and generation after waiting for the shared engine.
     async void StartScan<T>(Scan scan, int w, int h, int delay, Func<IntPtr, LevelReader, Task<T>> read, Action<T> commit)
     {
         long now = Environment.TickCount64;
-        if (scan.Busy || now < scan.Next || scan.Reader.Unavailable && scan != augmentScan && scan != itemScan) return;
+        if (scan.Busy || now < scan.Next || scan.Reader.Unavailable && scan != augmentScan && scan != itemScan || !AllowScan(now)) return;
         int version = generation;
         var window = gameWindow;
         scan.Busy = true;
-        scan.Next = now + delay;
+        bool held=false;
         try
         {
+            await scanGate.WaitAsync();
+            held=true;
+            if(version!=generation || !CanRead || gameWindow!=window || Environment.TickCount64<pauseScansUntil)return;
+            scan.Next=Environment.TickCount64+(tightMemory ? Math.Max(240,delay*2):delay);
             T value = await Task.Run(() => read(window, scan.Reader));
             if (version == generation && CanRead && gameWindow == window && GetClientRect(window, out var rect)
                 && w == rect.R && h == rect.B) commit(value);
         }
+        catch(OutOfMemoryException)
+        {
+            // Windows OCR can fail a native allocation even when managed RAM is low.
+            // Keep the last good advice on screen and release idle capture storage.
+            scan.Reader.Trim();
+            BackOff(Environment.TickCount64);
+        }
         catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException or NotSupportedException)
         {
+            scan.Reader.Trim();
             scan.Next = Environment.TickCount64 + 750;
         }
-        finally { scan.Busy = false; }
+        finally
+        {
+            if(held)scanGate.Release();
+            scan.Busy=false;
+            if(!active || Environment.TickCount64<pauseScansUntil)scan.Reader.Trim();
+        }
     }
 
     // Probe only the name band on the fast timer. Run OCR and fit the card
     // borders on change, with a periodic retry for missed or occluded labels.
-    readonly System.Windows.Threading.DispatcherTimer shopTimer = new() { Interval = TimeSpan.FromMilliseconds(55) };
+    readonly System.Windows.Threading.DispatcherTimer shopTimer = new() { Interval = TimeSpan.FromMilliseconds(110) };
     (int Generation,int Page,int W,int H,ulong Signature,long Retry) lastShop;
     static int ShopStrip(int h) => Math.Max(30,h*45/1000);
     static ulong LabelSignature(ReadOnlySpan<byte> pixels,int width,int height)
@@ -146,28 +207,26 @@ sealed partial class OverlayManager
             int x=w*12/100, y=h*77/100, width=w*82/100, strip=ShopStrip(h);
             if (!force)
             {
-                var band=LevelReader.CaptureVisible(window,x,h-strip,width,strip);
+                var band=ocr.CaptureVisible(window,x,h-strip,width,strip,true);
                 if (band==null || LabelSignature(band,width,strip)==prior.Signature) return (null,[],0);
             }
-            var pixels=LevelReader.CaptureVisible(window,x,y,width,h-y);
+            var pixels=ocr.CaptureVisible(window,x,y,width,h-y);
             if (pixels==null) return (null,[],0);
-            var names=pixels[^(strip*width*4)..];
-            ulong signature=LabelSignature(names,width,strip);
+            ulong signature=LabelSignature(pixels.AsSpan(^(strip*width*4)),width,strip);
             // Retry the wider region on a static, poorly read, nonstandard HUD.
             if (force && signature==prior.Signature && slowRetry)
             {
                 strip=h/10;
-                names=pixels[^(strip*width*4)..];
             }
-            var words=await ocr.ReadRegionPixels(names,x,h-strip,width,strip,w<=1750 ? 2 : 1);
+            var words=await ocr.ReadRegionPixels(pixels,x,h-strip,width,strip,w<=1750 ? 2 : 1,pixels.Length-strip*width*4);
             return (new ShopCapture(pixels,x,y,width,h-y),words,signature);
         }, result =>
         {
             if (result.Image==null || !(visible || Scouting) || page!=board || augmentTracker.Active || labelMode) return;
             long before=Environment.TickCount64;
             ShowShopMarks(result.Words,result.Image);
-            bool retry=markedSlots.Any(s=>s.Seen<before) || shopNamesOnScreen<5 && prior.Signature!=result.Signature;
-            lastShop=(version,board,w,h,result.Signature,Environment.TickCount64+(retry ? 150 : 620));
+            bool retry=pendingShop || markedSlots.Any(s=>s.Seen<before) || shopNamesOnScreen<5 && prior.Signature!=result.Signature;
+            lastShop=(version,board,w,h,result.Signature,Environment.TickCount64+(retry ? 160 : 1050));
         });
     }
 
@@ -222,6 +281,8 @@ sealed partial class OverlayManager
 
     internal async Task TestLevelReader()
     {
+        if(!CriticalMemory(128UL<<20,1UL<<30) || !CriticalMemory(1UL<<30,128UL<<20) || CriticalMemory(2UL<<30,3UL<<30))
+            throw new Exception("Memory pressure thresholds failed");
         if (LevelReader.Parse(["CẤP 6    8/40"],false)!=6 || LevelReader.Parse(["Lv. 10"],false)!=10 ||
             LevelReader.Parse(["Cấp độ 8"],false)!=8 || LevelReader.Parse(["MUA 1 CẤP","Cấp 5/6","12","Cấp 0"],false)!=0 ||
             LevelReader.Parse(["Cấp 6","Level 7"],false)!=0 || LevelReader.Parse(["11"],true)!=11 ||
@@ -342,6 +403,15 @@ sealed partial class OverlayManager
             var image=new byte[width*height*4];
             new FormatConvertedBitmap(screenshot,PixelFormats.Bgra32,null,0).CopyPixels(image,width*4,0);
             var equipment = await Task.Run(()=>itemVision!.Read(image,width,0,height));
+            var tracker=new FieldTracker();
+            tracker.Observe(equipment.Bars,10);
+            tracker.Observe(equipment.Bars,500);
+            var reference=tracker.Visible.Single(t=>t.Position.X==349);
+            tracker.Assign(reference,"reference");
+            tracker.Observe(equipment.Bars,900);
+            tracker.Observe(equipment.Bars,1350);
+            if(tracker.Known.Count()!=2 || !tracker.Known.Any(t=>t.Position.X==898 && t.FromLook))
+                throw new Exception("HUD did not match the second copy of the bench champion");
             string equipmentReport = $"Rack {string.Join(",",equipment.Rack)}; worn {string.Join(",",equipment.Worn)}";
             var itemReports = new List<string>{equipmentReport};
             foreach(var scale in new[]{1d,.9,.75,.6})

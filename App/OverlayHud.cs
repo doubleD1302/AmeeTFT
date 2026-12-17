@@ -159,6 +159,39 @@ sealed partial class OverlayManager
         return plate;
     }
 
+    string[] stableOffers=[],pendingOffers=[];
+    int offerReads;
+    long lastPurchase;
+    bool pendingShop;
+    void ResetOfferFilter()
+    {
+        stableOffers=pendingOffers=[];
+        offerReads=0;
+        pendingShop=false;
+        lastPurchase=0;
+    }
+
+    bool AcceptOffers(string[] names,long now)
+    {
+        if(!names.SequenceEqual(pendingOffers)){pendingOffers=names;offerReads=0;}
+        // A single partial OCR row is often caused by a hovered card.
+        pendingShop=!stableOffers.SequenceEqual(names) && ++offerReads<(names.Length switch {5 when stableOffers.Length==0=>1,0=>3,_=>2});
+        if(pendingShop)return false;
+        if(names.Length>=2 && stableOffers.Length==names.Length+1 && now-lastPurchase>1800)
+        {
+            for(int i=0;i<stableOffers.Length;i++)
+            {
+                if(!stableOffers.Where((_,index)=>index!=i).SequenceEqual(names))continue;
+                var removed=stableOffers[i];
+                var ids=data.GetProperty("units").EnumerateObject().Where(u=>ShopKey(u.Name)==removed).Take(2).ToArray();
+                if(ids.Length==1)field.MissingOffer(ids[0].Name,now);
+                break;
+            }
+        }
+        stableOffers=names;
+        return true;
+    }
+
     void ShowShopMarks(HudWord[][] lines, ShopCapture capture)
     {
         shopNames ??= ShopNames();
@@ -167,6 +200,8 @@ sealed partial class OverlayManager
         shopNamesOnScreen = rowHits.Length;
         // A dimmed store can remain readable behind the choice cards.
         if (augmentTracker.Active || labelMode) { shopMarks.Hide(); return; }
+        var names=rowHits.OrderBy(r=>r.Location.X).Select(r=>r.Name).ToArray();
+        if(!AcceptOffers(names,Environment.TickCount64))return;
         var wanted = new HashSet<string>();
         void Add(J cells)
         {
@@ -175,7 +210,7 @@ sealed partial class OverlayManager
         }
         if (Scouting)
         {
-            ObserveOffers(rowHits.Select(r => r.Name).ToArray());
+            ObserveOffers(names);
             wanted.UnionWith(suggestedBuys);
         }
         else
@@ -218,9 +253,9 @@ sealed partial class OverlayManager
             changed = true;
         }
         // A missed OCR sample is common while hovering or buying a neighbour.
-        changed |= markedSlots.RemoveAll(s => now - s.Seen > 220 || !wanted.Contains(s.Name) || CompletedShopName(s.Name)) > 0;
+        changed |= markedSlots.RemoveAll(s => now - s.Seen > 600 || !wanted.Contains(s.Name) || CompletedShopName(s.Name)) > 0;
         if (markedSlots.Count == 0) { shopMarks.Hide(); return; }
-        shopMarkUntil = now + 1150;
+        shopMarkUntil = now + (tightMemory?2900:1750);
         if (!changed) return;
         var canvas = new Canvas { Height = capture.Height / dpi, IsHitTestVisible = false };
         foreach (var (_, box, _) in markedSlots)

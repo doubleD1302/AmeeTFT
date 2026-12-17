@@ -10,6 +10,8 @@ sealed partial class OverlayManager
         var original=offers;
         var start=watchList.ToArray();
         var pick=suggestions.First(s=>s.Buys.Length>0 && s.Units.Any(u=>u.Current&&u.Where==Source.Shop));
+        var initialCard=cardViews[pick.Route.Id].Card;
+        var initialRoot=selector.Content;
         string id=pick.Units.First(u=>u.Current&&u.Where==Source.Shop).Id;
         string key=ShopKey(id);
         Assessment Card()=>suggestions.Single(a=>a.Route.Id==pick.Route.Id);
@@ -55,6 +57,9 @@ sealed partial class OverlayManager
         if(Card().Count(Source.Field)!=1 || Card().Count(Source.Bench)!=1 || Card().Count(Source.Shop)!=1 ||
             !Card().Buys.Contains(third))throw new Exception("Combined field, bench and shop signals were lost");
         Snapshot(selector,"scouting-combined.png");
+        if(!ReferenceEquals(initialRoot,selector.Content)||!ReferenceEquals(initialCard,cardViews[pick.Route.Id].Card) ||
+            cardViews[pick.Route.Id].Score.Text!=Card().Percent+"%" || !cardViews[pick.Route.Id].Counts.Text.Contains("Chờ 1"))
+            throw new Exception("Scouting cards lost in-place updates");
         SetUnitStars(second,0);
         ObserveEquipment(new Reading([],[board]));
         ObserveOffers(original);

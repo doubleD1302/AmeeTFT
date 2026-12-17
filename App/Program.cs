@@ -148,6 +148,33 @@ sealed partial class Shell : Window
         }
         Post(new { type = "showCompositions" });
     }
+    bool suspending;
+    async void UpdateBrowserMemory(object? sender,EventArgs args)
+    {
+        if(smoke || !IsLoaded || !BrowserReady)return;
+        try
+        {
+            var core=browser.CoreWebView2;
+            if(core==null)return;
+            bool minimized=WindowState==WindowState.Minimized;
+            if(!minimized && core.IsSuspended)core.Resume();
+            core.MemoryUsageTargetLevel=minimized || !IsActive
+                ?CoreWebView2MemoryUsageTargetLevel.Low:CoreWebView2MemoryUsageTargetLevel.Normal;
+            if(minimized && !core.IsSuspended && !suspending)
+            {
+                suspending=true;
+                try
+                {
+                    if(await core.TrySuspendAsync() && IsLoaded && WindowState!=WindowState.Minimized)core.Resume();
+                }
+                finally{suspending=false;}
+            }
+        }
+        catch(Exception e) when(e is InvalidOperationException or NotImplementedException or COMException or NotSupportedException)
+        {
+            // Older WebView2 runtimes can omit the optional memory hints.
+        }
+    }
     async void Start(object sender, RoutedEventArgs args)
     {
         var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Root, "view"));
@@ -161,6 +188,9 @@ sealed partial class Shell : Window
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         core.WebMessageReceived += Message;
+        Activated+=UpdateBrowserMemory;
+        Deactivated+=UpdateBrowserMemory;
+        StateChanged+=UpdateBrowserMemory;
         core.Navigate(Origin + "index.html");
         if (smoke) { await Task.Delay(Environment.GetEnvironmentVariable("AMEE_AUGMENT_AUDIT")=="1" ? 90000 : 25000); if (IsLoaded) Application.Current.Shutdown(9); }
     }
@@ -175,7 +205,7 @@ sealed partial class Shell : Window
             switch (m.GetProperty("type").GetString())
             {
                 case "ready": Post(new { type = "init", catalog = catalogs.Current, state = store.Read("profile"), status = overlays.Status, resume = resumeOverlay && !smoke }); break;
-                case "loaded" when !smoke: BrowserReady = true; StartUpdates(); break;
+                case "loaded" when !smoke: BrowserReady = true; StartUpdates(); UpdateBrowserMemory(this,EventArgs.Empty); break;
                 case "sync" when !smoke: await CheckUpdates(true); break;
                 case "autoUpdate" when !smoke: ChangeUpdates(m); break;
                 case "installUpdate" when !smoke: InstallNow(); break;

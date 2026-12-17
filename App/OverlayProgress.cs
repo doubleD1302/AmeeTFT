@@ -49,6 +49,7 @@ sealed partial class OverlayManager
         bool changed = false;
         var purchases=updates.Where(x=>x.Value==1 && units.TryGetProperty(x.Key,out _)).Select(x=>x.Key).ToArray();
         field.Purchase(purchases,Environment.TickCount64);
+        if(purchases.Length>0)lastPurchase=Environment.TickCount64;
         if(Scouting && purchases.Length>0)
         {
             var remaining=offers.ToList();
@@ -83,6 +84,7 @@ sealed partial class OverlayManager
 
     void RefreshProgress()
     {
+        rosterFingerprint=null;
         CloseProgress();
         tipLayout = default;
         shopMarks.Hide();

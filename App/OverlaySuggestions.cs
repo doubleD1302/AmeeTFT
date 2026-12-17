@@ -57,6 +57,12 @@ sealed partial class OverlayManager
         watchList.Clear();
         bestRoute="";
         scoutingOffset=0;
+        watchPanel=null;
+        cardViews.Clear();
+        watchRows=null;
+        liveFaces=null;
+        rosterSummary=rosterCaption=watchLegend=null;
+        ResetOfferFilter();
         emptyShops = 0;
         suggestedBuys.Clear();
         suggestionKey = preferredAugment = "";
@@ -165,7 +171,17 @@ sealed partial class OverlayManager
             preferredAugment = BestAugment(choices) ?? "";
             UpdateWatchList();
         }
-        selector.Width = suggestionsFolded ? 155 : 348;
+        string shape=$"{levels.Level}/{suggestionsFolded}/{exploring}/{preferredAugment}/{frame.Height<900}";
+        double width=suggestionsFolded ? 155 : 348;
+        if(selector.Width!=width)selector.Width=width;
+        if(watchPanel!=null && shape==watchShape)
+        {
+            if(!suggestionsFolded)UpdateWatchCards();
+            return watchPanel;
+        }
+        watchShape=shape;
+        cardViews.Clear();
+        watchRows=null;
         var column = new StackPanel();
         var header = new DockPanel();
         var fold = ButtonText(suggestionsFolded ? "+" : "−","Thu gọn hoặc mở gợi ý",()=>{suggestionsFolded=!suggestionsFolded; DrawSelector();});
@@ -206,6 +222,6 @@ sealed partial class OverlayManager
             }
             AddWatchCards(column);
         }
-        return Tile(column,"#F5101923","#405363",9,8);
+        return watchPanel=Tile(column,"#F5101923","#405363",9,8);
     }
 }

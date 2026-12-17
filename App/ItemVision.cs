@@ -85,9 +85,52 @@ sealed class ItemVision(JsonElement catalog)
 
     internal sealed record Bar(int X, int Y, string[] Gear)
     {
+        public float[]? Look { get; init; }
         public bool Bench => Y is >= 750 and <= 852;
         public int Distance(Bar other) => Math.Abs(X-other.X)+Math.Abs(Y-other.Y);
     }
+    // Coarse colour distribution below the sockets, split vertically to
+    // distinguish outfits. Do not retain screenshots or train across matches.
+    static float[]? Appearance(byte[] pixels,int width,int x,int y,int height)
+    {
+        int rows=pixels.Length/(4*width), side=height*46/1200;
+        if(x<side || x+side>=width || y+height*100/1200>=rows)return null;
+        var look=new float[3*64];
+        int foreground=0;
+        for(int v=31;v<100;v+=2)
+        {
+            int row=(y+v*height/1200)*width+x;
+            for(int u=-24;u<=24;u+=2)
+            {
+                int p=(row+u*height/1200)*4;
+                int b=pixels[p],g=pixels[p+1],r=pixels[p+2];
+                int refp=(row+(u<0?-side:side))*4;
+                int diff=Math.Abs(b-pixels[refp])+Math.Abs(g-pixels[refp+1])+Math.Abs(r-pixels[refp+2]);
+                if(diff<70)continue;
+                foreground++;
+                int bin=((v-31)/23)*64+(r>>6)*16+(g>>6)*4+(b>>6);
+                look[bin]+=Math.Min(diff,240)*(26-Math.Abs(u)/2);
+            }
+        }
+        if(foreground<140)return null;
+        float mass=0;
+        foreach(var value in look)mass+=value;
+        for(int i=0;i<look.Length;i++)look[i]=MathF.Sqrt(look[i]/mass);
+        return look;
+    }
+    internal static float Similarity(float[]? a,float[]? b)
+    {
+        if(a==null || b==null || a.Length!=b.Length)return 0;
+        float score=0;
+        for(int i=0;i<a.Length;i++)score+=a[i]*b[i];
+        return score;
+    }
+    static bool Duplicate(List<Bar> bars,int x,int y)
+    {
+        foreach(var b in bars)if(Math.Abs(b.X-x)<12 && Math.Abs(b.Y-y)<8)return true;
+        return false;
+    }
+    static readonly (int,int)[] shifts=[(-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)];
     internal sealed record Reading(string[] Rack, Bar[] Bars)
     {
         public string[] Worn => Bars.SelectMany(b=>b.Gear).Order().ToArray();
@@ -119,7 +162,7 @@ sealed class ItemVision(JsonElement catalog)
                     !(Dark(p+length*4-stride)||Dark(p+length*4-2*stride)) ||
                     !(Dark(p+bar*stride)||Dark(p+(bar+1)*stride))) continue;
                 int center=Normal(x)+36, health=Normal(y+top);
-                if(bars.Any(b=>Math.Abs(b.X-center)<12 && Math.Abs(b.Y-health)<8))continue;
+                if(Duplicate(bars,center,health))continue;
                 budget--;
                 var gear=new List<string>(3);
                 for (int slot=0; slot<3; slot++)
@@ -128,12 +171,12 @@ sealed class ItemVision(JsonElement catalog)
                     string? id=Identify(pixels,width,cx,cy,size);
                     if (id==null && (slot==0 || gear.Count>0))
                     {
-                        foreach (var (dx,dy) in new[]{(-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)})
+                        foreach (var (dx,dy) in shifts)
                             if ((id=Identify(pixels,width,cx+dx,cy+dy,size))!=null) break;
                     }
                     if (id!=null && !id.Contains("Consumable")) gear.Add(id);
                 }
-                bars.Add(new(center,health,gear.ToArray()));
+                bars.Add(new(center,health,gear.ToArray()){Look=Appearance(pixels,width,x+Scale(36),y,height)});
                 x+=Scale(69);
             }
         }
