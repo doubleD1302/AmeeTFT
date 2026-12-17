@@ -487,6 +487,7 @@ const { chromium } = require("playwright-core"),
           level:5,target:5,gold:23,guide:"431000",board:5,bench:1,front:round<=33?0:1,
           samples:4,worn:1,upgraded:1,upgrades:[],needed:5,matched:4,
           hpPercent:round<25?100:round<32?90:round<43?76:60,
+          balances:[{second:0,gold:25},{second:1,gold:32},{second:15,gold:23}],walletChecks:9,
           shops:1,shopSlots:3,shopExpected:.4,shopVariance:.32,shopHits:round%2,shopTargets:["DA_Ziggs19"]
         }))};
       setReports([game,{...game,id:"prior",rounds:[]}]);
@@ -509,10 +510,29 @@ const { chromium } = require("playwright-core"),
     assert.match(await p.locator('[data-a="match:focus,board"]').innerText(),/Bỏ chọn/);
     await hit("match:metric,items");
     assert.match(await p.locator(".mr-focus").innerText(),/Lulu/);
+    assert.match(await p.locator(".mr-grade-explanation").innerText(),/Tier/);
     await p.selectOption("#reportPlace","3");
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.ameeReports)[0].placement),3);
+    await hit("match:journal");
+    await hit("match:stage,3");
+    assert.equal(await p.locator(".jr tbody tr").count(),5);
+    assert.match(await p.locator(".jr-sums").innerText(),/\+35/);
     await hit("match:round,33");
     assert.match(await p.locator(".mr-round").innerText(),/3-3/);
+    await p.locator(".jr-edit summary").click();
+    const setMoney=(k,n)=>p.locator('[data-wallet="'+k+'"]').fill(String(n));
+    for(const [k,n] of Object.entries({opening:25,received:7,spent:8,closing:23,paid:2,remaining:71}))await setMoney(k,n);
+    await hit("match:correct,33");
+    assert.match(await p.locator(".jr-error").innerText(),/chưa khớp/);
+    await setMoney("spent",9);
+    await p.locator('[data-wallet="limit"]').selectOption("0");
+    await hit("match:correct,33");
+    assert.match(await p.locator(".jr-detail").innerText(),/không cho lợi tức/);
+    assert.match(await p.locator(".mr-round").innerText(),/71%/);
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.ameeReports)[0].rounds.find(r=>r.round===33).correction.spent),9);
+    await p.locator(".jr-edit summary").click();
+    await hit("match:restore,33");
+    assert.match(await p.locator(".jr-detail").innerText(),/lãi dự kiến là 2/);
     await shots("review-ui");
     await hit("match:practice,33");
     assert.match(await p.locator(".lab").innerText(),/Luyện lại vòng 3-3/);

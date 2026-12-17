@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node Tests/verify.mjs && node Tests/training.mjs && node Tests/match-review.mjs && node Tests/ui.cjs"
+    "test": "node Tests/verify.mjs && node Tests/training.mjs && node Tests/match-review.mjs && node Tests/round-ledger.mjs && node Tests/ui.cjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.0",

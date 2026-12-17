@@ -38,6 +38,11 @@ sealed class ReviewRound
     public int? Level {get;set;}
     public int? Gold {get;set;}
     public int? GoldPeak {get;set;}
+    public int? CarryGold {get;set;}
+    public List<BalanceReading> Balances {get;set;}=[];
+    public int WalletChecks {get;set;}
+    public int LastWalletSecond {get;set;}
+    public RoundCorrection? Correction {get;set;}
     public int? HpPercent {get;set;}
     public int? HpCorrection {get;set;}
     public int Shops {get;set;}
@@ -65,10 +70,22 @@ sealed class ReviewRound
     public string[] Parts {get;set;}=[];
     public ReviewUnit[] Units {get;set;}=[];
     public List<string> Upgrades {get;set;}=[];
+    public List<StarEvent> StarEvents {get;set;}=[];
     public string Advice {get;set;}="";
     public string? Pivot {get;set;}
 }
 sealed record ReviewUnit(string Id,int Stars,string[] Items,bool Inferred);
+sealed record BalanceReading(int Second,int Gold,bool Gap);
+sealed record StarEvent(string Id,int Stars);
+sealed record RoundCorrection(int? Opening,int? Received,int? Spent,int? Closing,int? Limit,int? Paid,int? Remaining)
+{
+    public bool Valid =>
+        Limit is null or 0 or 5 or 7 or 10 && Paid is null or >=0 and <=10 &&
+        Remaining is null or >=0 and <=100 &&
+        (Opening==null && Received==null && Spent==null && Closing==null ||
+         Opening is >=0 and <=999 && Received is >=0 and <=999 && Spent is >=0 and <=999 &&
+         Closing is >=0 and <=999 && Opening+Received-Spent==Closing);
+}
 
 sealed class MatchArchive(Storage store)
 {
@@ -105,7 +122,7 @@ sealed class MatchArchive(Storage store)
         store.Save("recording","{}");
         return game;
     }
-    public void Edit(string id,int? place,bool remove,J health=default)
+    public void Edit(string id,int? place,bool remove,J health=default,J amendment=default)
     {
         var history=History();
         if(history.ValueKind!=JsonValueKind.Array || place is <1 or >8)return;
@@ -116,9 +133,15 @@ sealed class MatchArchive(Storage store)
         else
         {
             var row=list[index].Deserialize<GameReview>(json)!;
-            if(row.Trial)return;
-            row.Placement=place;
-            if(health.ValueKind==JsonValueKind.Object)
+            if(!row.Trial)row.Placement=place;
+            if(amendment.ValueKind==JsonValueKind.Object && amendment.TryGetProperty("round",out var key) &&
+               key.TryGetInt32(out int code) && row.Find(code) is {} entry && amendment.TryGetProperty("values",out var values))
+            {
+                var edit=values.Deserialize<RoundCorrection>(json);
+                if(edit!=null && !edit.Valid)return;
+                entry.Correction=edit;
+            }
+            if(!row.Trial && health.ValueKind==JsonValueKind.Object)
                 foreach(var round in row.Rounds)
                     if(health.TryGetProperty(round.Round.ToString(),out var value))
                     {

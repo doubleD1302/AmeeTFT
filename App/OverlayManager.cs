@@ -485,7 +485,13 @@ sealed partial class OverlayManager : IDisposable
         }
         UpdatePresence(focused, presence.InGame, presence.Match, presence.Tockers);
         if(freshPresence)ReviewLifecycle();
-        if (freshPresence && InMatch && presence.UnitUpdates.Count > 0) ObserveUnits(presence.UnitUpdates);
+        if (freshPresence && InMatch && presence.UnitUpdates.Count > 0)
+        {
+            if(active && gameActive && detectedRound!=0 && roundCandidate==0 &&
+                Archive.Current is {} live && presence.StarEvents.Count>0 && live.At(detectedRound) is {} roundRow)
+                RecordStarEvents(roundRow,presence.StarEvents);
+            ObserveUnits(presence.UnitUpdates);
+        }
         int desired = !active ? 0 : 1 | (visible ? 2 : 0) | (labelMode ? 4 : 0) | (tockers ? 8 : 0) | (Scouting ? 16 : 0);
         if (desired != keyMode && main != IntPtr.Zero)
         {

@@ -22,10 +22,12 @@ sealed class MatchPresence(string? path = null)
     string? awaitingResult;
     public bool Available { get; private set; }
     public Dictionary<string,int> UnitUpdates { get; } = new(StringComparer.Ordinal);
+    public List<StarEvent> StarEvents {get;}=[];
 
     public void Refresh(DateTime started)
     {
         UnitUpdates.Clear();
+        StarEvents.Clear();
         try
         {
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -135,12 +137,14 @@ sealed class MatchPresence(string? path = null)
             int start = body.IndexOf(" {DA_"u8), end = body.IndexOf("}]"u8);
             if (start < 0 || end < start + 6 || end - start > 100) return;
             string unit = Encoding.ASCII.GetString(body[(start+2)..end]);
+            if(stars>1 && StarEvents.Count<64)StarEvents.Add(new(unit,stars));
             UnitUpdates[unit] = Math.Max(stars, UnitUpdates.GetValueOrDefault(unit));
         }
     }
     void EndMatch()
     {
         UnitUpdates.Clear();
+        StarEvents.Clear();
         pendingTockers = Tockers = InGame = false;
     }
     void Reset()

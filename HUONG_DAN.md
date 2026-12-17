@@ -1,6 +1,6 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.23.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
+**Bản thử nghiệm 0.24.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
 
 **Khi chưa ghim bài**, bảng **Gợi ý đội hình** bắt đầu với hai hướng chơi từ tier B trở lên. Khi có thêm hướng phù hợp, thẻ mới được thêm bên dưới. Các thẻ cũ giữ nguyên thứ tự khi bạn mua tướng, đổi shop, lên cấp hoặc chọn lõi. Cuộn để xem các thẻ còn lại. Bấm **Ưu tiên** để đến bài được đề xuất, **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện. Danh sách kết thúc khi bạn ghim bài hoặc kết thúc trận.
 
@@ -147,13 +147,25 @@ Flex cần 2 tình huống thích nghi. Các kỹ năng khác cần 3 vòng đ�
 | Eco | Mốc lãi 10/20/30/40 vàng từ 2-1/2-5/3-2/3-5, chấm đến 4-1. Bỏ qua vòng vừa lên cấp, nâng sao, thua nặng hoặc còn dưới 35% máu. |
 | Flex | Khi thua nặng, thiếu khung hoặc đổi nhiều quân, xét phản ứng, tỷ lệ giữ tướng đã nâng sao và dùng lại đồ, cùng dấu hiệu phục hồi. Không cần đổi bài để lấy điểm. |
 | Def máu | So % máu đầu vòng với mốc sau giao tranh. Mất 6/8/10/12 điểm phần trăm ở giai đoạn 2/3/4/5+ tương ứng 50 điểm. Chuỗi thua có chủ đích vẫn có thể làm điểm giảm. |
-| Tempo | Sau khi lên cấp, giảm ít nhất 10 vàng trong vòng hoặc vừa thua nặng, đánh giá khả năng đưa nâng cấp lên sân và giảm thiệt hại. |
+| Tempo | Sau khi lên cấp, tổng các lần ví giảm ít nhất 10 vàng trong vòng hoặc vừa thua nặng, đánh giá khả năng đưa nâng cấp lên sân và giảm thiệt hại. |
 | Dùng đồ | Từ 2-5, xem mảnh tồn quá 2 qua hai vòng liên tiếp và độ phù hợp của đồ hoàn chỉnh với tướng cầm. |
 | Xây sân | Xét số ô sử dụng, tuyến trước và nguồn sát thương. |
 
 Flex, Tempo và Xây sân yêu cầu nhận diện ít nhất 80% quân trên sân với tối thiểu 3 quân, thiếu tối đa một quân so với cấp. Gà Máy bỏ qua Eco, Def máu và may mắn shop. Dữ liệu thiếu được để trống. Khi mở báo cáo cũ, Amee chấm lại từ những gì đã lưu.
 
 **May mắn shop** có thang riêng và không ảnh hưởng điểm kỹ năng. Amee chốt danh sách cần tìm từ khung ghim của vòng trước hoặc các tướng 1★ trên sân. Chỉ xét shop đủ 5 tên, so số ô trúng với kỳ vọng theo các tướng cùng giá trong danh mục. Bỏ tên trùng và tướng cần mở khóa. Cần 5 shop, 15 ô cùng giá, kỳ vọng từ 3 lần trúng và phương sai từ 2. B gần kỳ vọng, A và C lệch từ 0,65 độ lệch chuẩn, S và D từ 1,5. Kết quả mang tính tham khảo vì Amee chưa biết các quân đã rời bể chung, shop bỏ lỡ hoặc cơ chế đặc biệt. Mục này chưa đo may mắn khi nhận lõi hay trang bị.
+
+### Sổ từng vòng
+
+Mở **Huấn luyện → Tổng kết trận → Xem sổ từng vòng**. Chọn một giai đoạn để xem tổng vàng vào, ra và chênh lệch trong các vòng có dữ liệu. Chọn một dòng để xem thời điểm số dư thay đổi, quân trên sân, hàng chờ và cách tính điểm của kỹ năng đang chọn. Ở bảng kỹ năng, **Quy tắc và điểm của từng vòng** dẫn thẳng tới từng phép tính.
+
+- **Vàng nhận và chi** là các lần số dư tăng hoặc giảm đã quan sát. Ví dụ, nếu Amee thấy ví lần lượt có 37, 46 và 29 vàng, sổ ghi nhận tăng 9, giảm 17, còn 29. Không thể từ đó kết luận bạn đã roll 17 vàng. Hai giao dịch giữa hai lần đọc có thể bù trừ nhau.
+- **Gián đoạn** xuất hiện khi Amee mất dấu ví quá lâu trong vòng. Sổ chỉ cộng thay đổi trong các đoạn liên tục, bỏ qua chênh lệch giữa hai đoạn. Số đầu là số dư cuối vòng liền trước nếu hai lần đọc gần nhau, hoặc số đầu tiên nhìn thấy trong vòng này. Số cuối là lần cuối đọc được. Báo cáo cũ chỉ có số dư sẽ để trống hai cột nhận và chi.
+- **Lãi giữ** ước tính theo [quy tắc lợi tức cơ bản](https://tftanalytics.com/en/guide/economy), mỗi 10 vàng giữ lại tương ứng 1 vàng lãi, tối đa 5. Số dư lúc chốt lãi trong game có thể khác số Amee nhìn thấy. Với lõi thay đổi lợi tức, chọn đúng vòng bắt đầu và đặt trần 0, 5, 7 hoặc 10 theo mô tả lõi. Từ vòng trần 0, bỏ chấm Eco cho đến khi đổi luật. Gà Máy không tính lãi.
+- **Máu** là tỷ lệ ước tính trên thanh máu Linh Thú, có thể khác số máu tuyệt đối. Dùng mốc đầu vòng kế tiếp để xem kết quả giao tranh. Có thể nối từ vòng 3 sang vòng 5 của cùng giai đoạn qua vòng đi chợ. Nếu thiếu mốc cuối ván, bạn có thể điền % máu sau vòng, kể cả 0. Amee bỏ qua chênh lệch tự đọc lớn hơn 35 điểm phần trăm hoặc hồi máu khi chấm Def máu.
+- **Lên sao** đối chiếu tín hiệu tăng sao trong nhật ký với tên tướng đã ghi trên sân và hàng chờ. Dấu hỏi chỉ trường hợp chưa xác nhận vị trí hoặc cấp sao. Các bản trùng tên khó phân biệt được đưa vào nhóm chưa rõ vị trí. Khoảng thời gian game không ở phía trước, sự kiện bị thiếu hoặc lúc chuyển vòng có thể làm sổ thiếu thông tin.
+
+Chọn **Đối chiếu số thực và chỉnh luật lợi tức** dưới vòng cần sửa. Nhập đủ bốn số vàng và kiểm tra ví đầu cộng nhận trừ chi bằng ví cuối. Có thể chỉ nhập phần lãi thực nhận hoặc máu sau vòng. Khoản lãi thực nhận được lưu riêng để đối chiếu, tránh cộng trùng vào vàng nhận. Bấm **Lưu và tính lại**. **Dùng lại dữ liệu gốc** gỡ phần chỉnh sửa của dòng đó. Số liệu tự đọc ban đầu vẫn được giữ.
 
 ### Các chế độ luyện tập khác
 

@@ -7,7 +7,6 @@ sealed partial class OverlayManager
 {
     readonly Scan goldScan=new();
     int goldRound;
-    int? priorGold;
     long roundStarted,lastDecision;
     string liveDecision="";
 
@@ -15,7 +14,7 @@ sealed partial class OverlayManager
     {
         goldRound=0;
         goldScan.Next=0;
-        priorGold=null;
+        walletLog=new();
         roundStarted=lastDecision=0;
         ResetSkillSignals();
     }
@@ -38,31 +37,24 @@ sealed partial class OverlayManager
     void PollMatchReview(int w,int h)
     {
         long now=Environment.TickCount64;
-        if(Archive.Current is not {} game || !InMatch || now<nextSample)return;
-        nextSample=now+1450;
+        if(Archive.Current is not {} game || !InMatch)return;
         int round=detectedRound;
         var row=game.At(round);
-        if(row!=null && !carouselOpen && !augmentTracker.Active && !labelMode && !progressMenu.IsVisible)
+        bool clear=!carouselOpen && !augmentTracker.Active && !labelMode && !progressMenu.IsVisible;
+        if(goldRound!=round && clear)
         {
-            if(goldRound!=round){goldRound=round;priorGold=null;roundStarted=now;goldScan.Next=0;}
+            goldRound=round;
+            roundStarted=now-1000L*(row?.LastWalletSecond??0);
+            goldScan.Next=nextSample=0;
+        }
+        if(row!=null && clear)PollWallet(game,row,w,h);
+        if(now<nextSample)return;
+        nextSample=now+1450;
+        if(row!=null && clear)
+        {
             // Prefer settled observations near the start of the round. Combat and
             // unit deaths must not replace a better view of the planning board.
             int age=(int)((now-roundStarted)/1000);
-            if(!tightMemory && age<=27 && w>=h && h>=560)
-            {
-                var box=GoldBox(w,h);
-                StartScan(goldScan,w,h,1500,async (window,ocr)=>
-                    ReadGold(await ocr.ReadRegion(window,box.X,box.Y,box.W,box.H,h<900?4:3)),gold=>
-                {
-                    if(Archive.Current!=game || detectedRound!=round || carouselOpen || augmentTracker.Active)return;
-                    if(gold is int wallet && gold==priorGold)
-                    {
-                        row.Gold=wallet;
-                        row.GoldPeak=Math.Max(row.GoldPeak??0,wallet);
-                    }
-                    priorGold=gold;
-                });
-            }
             if(age<=26 || row.Board==null)RecordRound(game,row,now);
             if(age>=2 && now-lastDecision>=3800)
             {

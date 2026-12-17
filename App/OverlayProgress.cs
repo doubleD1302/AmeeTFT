@@ -63,7 +63,6 @@ sealed partial class OverlayManager
             if(Archive.Current is {} game)
             {
                 game.Stars[id]=Math.Max(game.Stars.GetValueOrDefault(id),stars);
-                if(stars>1 && game.At(detectedRound) is {} row && !row.Upgrades.Contains(id))row.Upgrades.Add(id);
             }
             changed = true;
         }

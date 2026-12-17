@@ -210,7 +210,8 @@ sealed partial class Shell : Window
                     overlays.Archive.Edit(m.GetProperty("id").GetString()!,
                         m.TryGetProperty("place",out var place) && place.ValueKind==JsonValueKind.Number?place.GetInt32():null,
                         m.TryGetProperty("remove",out var remove) && remove.ValueKind==JsonValueKind.True,
-                        m.TryGetProperty("health",out var corrections)?corrections:default);
+                        m.TryGetProperty("health",out var corrections)?corrections:default,
+                        m.TryGetProperty("amendment",out var amendment)?amendment:default);
                     Post(new{type="reviewSaved",history=overlays.Archive.History()});
                     break;
                 case "sync" when !smoke: await CheckUpdates(true); break;
@@ -263,6 +264,12 @@ sealed partial class Shell : Window
                     if(await browser.ExecuteScriptAsync("document.querySelectorAll('.mr-row').length")!="6")
                         throw new Exception("Automatic match review did not open.");
                     using(var file=File.Create(Path.Combine(Program.Root,"review.png")))
+                        await browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+                    await browser.ExecuteScriptAsync("document.querySelector('[data-a=\"match:stage,3\"]').click()");
+                    await Task.Delay(120);
+                    if(await browser.ExecuteScriptAsync("document.querySelectorAll('#matchJournal tbody tr').length")!="5")
+                        throw new Exception("Stage journal did not load.");
+                    using(var file=File.Create(Path.Combine(Program.Root,"journal.png")))
                         await browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
                     await browser.ExecuteScriptAsync("document.querySelector('#rail [data-a=\"go:items\"]').click()");
                     overlays.OpenMainComps();

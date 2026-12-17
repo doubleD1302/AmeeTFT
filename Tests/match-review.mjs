@@ -31,7 +31,10 @@ assert.equal(metric(game({gold:0}),"economy").score,0);
 assert.equal(metric(game({gold:0,upgrades:["DA_Ashe19"]}),"economy").score,null);
 assert.equal(metric(game({gold:0,hpPercent:27}),"economy").score,null);
 assert.equal(metric(game({gold:29},[32,33,35]),"economy").score,61);
-assert.equal(metric(game({gold:29,goldPeak:41},[32,33,35]),"economy").score,41);
+// The first round lacks a previous board. Do not deduct for a missed upgrade there.
+const drop=metric(game({gold:29,goldPeak:41},[32,33,35]),"economy");
+assert.deepEqual(drop.data.map(p=>p.value),[67,47,30]);
+assert.equal(drop.score,48);
 for(const key of ["economy","def"])assert.equal(metric({...game({hpPercent:100}),trial:true},key).score,null);
 assert.equal(metric(game({target:9,matched:0}),"tempo").score,null);
 assert.equal(metric(game({matched:0,hpPercent:100}),"flex").score,null);
@@ -92,3 +95,16 @@ assert.equal(analyzeMatch(game(shop,[31,32])).luck.grade,"—");
 assert.equal(analyzeMatch({...game(shop),trial:true}).luck.grade,"—");
 assert.equal(analyzeMatch(game()).luck.grade,"—");
 console.log("Verified six skills, HP gaps, adaptation, luck separation, archive compatibility and trends");
+
+// A 2-star bench unit can be a real alternative, but breaking a trait matters.
+const bench={...unit("DA_Amumu19"),stars:2};
+const compare=game({board:3,level:3,front:2,damageUnits:1,waiting:[bench],
+  units:[unit("DA_Annie19"),{...unit("DA_Taric19"),stars:2},unit("DA_Ashe19")],
+  starEvents:[{id:bench.id,stars:2}],upgrades:[bench.id],hpPercent:80,balances:[{gold:40},{gold:25}]});
+const tempo=metric(compare,"tempo");
+assert(tempo.weakest);
+const swap=reviewAction(db,tempo,tempo.weakest);
+assert.match(swap,/Amumu 2★/);
+assert.match(swap,/Annie 1★/);
+for(const r of compare.rounds)r.units[0].items=["DA_GargoyleStoneplate"];
+assert.doesNotMatch(advice(compare,"tempo"),/Annie 1★/);
