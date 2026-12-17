@@ -131,11 +131,11 @@ sealed class ItemVision(JsonElement catalog)
         return false;
     }
     static readonly (int,int)[] shifts=[(-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)];
-    internal sealed record Reading(string[] Rack, Bar[] Bars)
+    internal sealed record Reading(string[] Rack, Bar[] Bars,int? HpPercent=null)
     {
         public string[] Worn => Bars.SelectMany(b=>b.Gear).Order().ToArray();
     }
-    internal Reading Read(byte[] pixels,int width,int top,int height)
+    internal Reading Read(byte[] pixels,int width,int top,int height,bool readMeter=false)
     {
         int Scale(int px) => (int)Math.Round(px*height/1200.0);
         List<string> rack=[];
@@ -180,6 +180,6 @@ sealed class ItemVision(JsonElement catalog)
                 x+=Scale(69);
             }
         }
-        return new(rack.Order().ToArray(),bars.ToArray());
+        return new(rack.Order().ToArray(),bars.ToArray(),readMeter?TacticianBar.Read(pixels,width,height):null);
     }
 }

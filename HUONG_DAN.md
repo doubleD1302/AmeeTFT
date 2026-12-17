@@ -1,6 +1,6 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.22.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
+**Bản thử nghiệm 0.23.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
 
 **Khi chưa ghim bài**, bảng **Gợi ý đội hình** bắt đầu với hai hướng chơi từ tier B trở lên. Khi có thêm hướng phù hợp, thẻ mới được thêm bên dưới. Các thẻ cũ giữ nguyên thứ tự khi bạn mua tướng, đổi shop, lên cấp hoặc chọn lõi. Cuộn để xem các thẻ còn lại. Bấm **Ưu tiên** để đến bài được đề xuất, **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện. Danh sách kết thúc khi bạn ghim bài hoặc kết thúc trận.
 
@@ -134,23 +134,26 @@ Nếu không thấy bảng, chọn chế độ cửa sổ không viền và xem 
 
 Mở Amee trước khi chơi. Giữ cửa sổ TFT phía trước, để lộ vòng, cấp và số vàng. Khi nhật ký TFT báo kết quả, Amee tự mở **Huấn luyện → Tổng kết trận**. Nút **Tự mở sau trận** chỉ điều khiển việc mở màn hình. Tắt nút này vẫn lưu báo cáo. Chỉ thoát hoặc mất kết nối có thể chưa tạo báo cáo.
 
-- Chọn ván, nhập thứ hạng nếu biết. Amee chưa tự đọc được thứ hạng hoặc lượng máu đã mất. Thứ hạng không ảnh hưởng điểm kỹ năng.
+- Chọn ván, nhập thứ hạng nếu biết. Thứ hạng không ảnh hưởng điểm kỹ năng.
+- **Def máu → Xem và sửa mốc máu** cho phép kiểm tra % máu đầu vòng. Amee ước tính từ chiều dài thanh máu Linh Thú sau 3 lần đọc ổn định. Số mờ là dữ liệu gốc. Nhập giá trị 1–100 rồi bấm **Lưu và chấm lại**. Xóa số đã nhập và lưu để dùng lại kết quả nhận diện. Nếu máu tối đa khác 100, nhập tỷ lệ phần trăm.
 - Chọn một kỹ năng để xem mốc tính điểm, vòng yếu nhất, chuỗi vòng dưới 60 điểm và lần đầu trở lại từ 75 điểm. Nhấn từng cột trong **Diễn biến** để kiểm tra tướng trên sân, hàng chờ, trang bị và lời nhắc tại vòng đó. Dấu hỏi là tên tướng suy đoán. Dấu gạch ngang chỉ dữ liệu chưa xác nhận.
 - **Luyện lại vòng** đưa tướng, vàng và trang bị đã ghi nhận sang Phòng tập cùng bản vá. Kiểm tra các giá trị giả định trước khi thử. **Đặt mục tiêu luyện** chọn một kỹ năng để Amee nhắc trong các ván sau, đến khi bỏ chọn hoặc đổi mục tiêu.
 - Khi có đủ dữ liệu, Amee đối chiếu tối đa 5 ván trước cùng bản vá và chế độ. Dữ liệu tóm tắt của 20 ván mới nhất được giữ trong SQLite trên máy. Báo cáo không lưu ảnh màn hình hay video. **Xóa ván** xóa báo cáo đã chọn.
 
-Mỗi kỹ năng cần 3 vòng đủ dữ liệu với ít nhất 2 lần quan sát mỗi vòng. Trong trận thường, bỏ giai đoạn 1, vòng đi chợ và vòng quái cuối giai đoạn. Điểm chung là trung bình từ 3 kỹ năng trở lên. S từ 90, A từ 75, B từ 60, C từ 40, D dưới 40. Thang này dùng để tự luyện, độc lập với rank và tier đội hình MetaTFT.
+Flex cần 2 tình huống thích nghi. Các kỹ năng khác cần 3 vòng đủ dữ liệu với ít nhất 2 lần quan sát mỗi vòng. Trong trận thường, bỏ giai đoạn 1, vòng đi chợ và vòng quái cuối giai đoạn. Điểm chung là trung bình từ 3 kỹ năng trở lên. S từ 90, A từ 75, B từ 60, C từ 40, D dưới 40. Thang này dùng để tự luyện, độc lập với rank và tier đội hình MetaTFT.
 
 | Kỹ năng | Mốc luyện tập |
 |---|---|
-| Tích lợi tức | 10 vàng tại 2-1, 20 từ 2-5 và 30 từ 3-2 đến 3-6. Bỏ qua vòng dưới mốc nếu vừa lên cấp hoặc nâng sao. |
-| Nhịp lên cấp | So với mốc của giáo án ghim, mỗi cấp chậm trừ 50 điểm. |
-| Ghép trang bị | Từ 2-5, mỗi mảnh dư quá 2 mảnh trừ 25 điểm. |
-| Tuyến trước | Có 1 Đỡ Đòn hoặc Đấu Sĩ ở cấp 3–5, từ cấp 6 cần 2 quân. |
-| Nâng sao | Từ 3-1, một nửa số tướng nhận diện trên sân đạt 2 sao trở lên. Bỏ vòng thiếu dữ liệu sao hoặc trùng tướng. |
-| Khớp giáo án | Tỷ lệ tướng trên sân khớp với mẫu đúng cấp của bài ghim. Xoay bài có chủ đích vẫn có thể làm điểm giảm. |
+| Eco | Mốc lãi 10/20/30/40 vàng từ 2-1/2-5/3-2/3-5, chấm đến 4-1. Bỏ qua vòng vừa lên cấp, nâng sao, thua nặng hoặc còn dưới 35% máu. |
+| Flex | Khi thua nặng, thiếu khung hoặc đổi nhiều quân, xét phản ứng, tỷ lệ giữ tướng đã nâng sao và dùng lại đồ, cùng dấu hiệu phục hồi. Không cần đổi bài để lấy điểm. |
+| Def máu | So % máu đầu vòng với mốc sau giao tranh. Mất 6/8/10/12 điểm phần trăm ở giai đoạn 2/3/4/5+ tương ứng 50 điểm. Chuỗi thua có chủ đích vẫn có thể làm điểm giảm. |
+| Tempo | Sau khi lên cấp, giảm ít nhất 10 vàng trong vòng hoặc vừa thua nặng, đánh giá khả năng đưa nâng cấp lên sân và giảm thiệt hại. |
+| Dùng đồ | Từ 2-5, xem mảnh tồn quá 2 qua hai vòng liên tiếp và độ phù hợp của đồ hoàn chỉnh với tướng cầm. |
+| Xây sân | Xét số ô sử dụng, tuyến trước và nguồn sát thương. |
 
-Ba kỹ năng cuối yêu cầu nhận diện ít nhất 80% quân trên sân với tối thiểu 3 quân, thiếu tối đa một quân so với cấp. Chế độ Gà Máy bỏ qua tích lợi tức và nhịp lên cấp. Khi đọc thiếu vòng hoặc tắt nhận diện cấp, một số kỹ năng có thể để trống.
+Flex, Tempo và Xây sân yêu cầu nhận diện ít nhất 80% quân trên sân với tối thiểu 3 quân, thiếu tối đa một quân so với cấp. Gà Máy bỏ qua Eco, Def máu và may mắn shop. Dữ liệu thiếu được để trống. Khi mở báo cáo cũ, Amee chấm lại từ những gì đã lưu.
+
+**May mắn shop** có thang riêng và không ảnh hưởng điểm kỹ năng. Amee chốt danh sách cần tìm từ khung ghim của vòng trước hoặc các tướng 1★ trên sân. Chỉ xét shop đủ 5 tên, so số ô trúng với kỳ vọng theo các tướng cùng giá trong danh mục. Bỏ tên trùng và tướng cần mở khóa. Cần 5 shop, 15 ô cùng giá, kỳ vọng từ 3 lần trúng và phương sai từ 2. B gần kỳ vọng, A và C lệch từ 0,65 độ lệch chuẩn, S và D từ 1,5. Kết quả mang tính tham khảo vì Amee chưa biết các quân đã rời bể chung, shop bỏ lỡ hoặc cơ chế đặc biệt. Mục này chưa đo may mắn khi nhận lõi hay trang bị.
 
 ### Các chế độ luyện tập khác
 

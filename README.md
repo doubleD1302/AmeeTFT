@@ -8,11 +8,11 @@ Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc 
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
 
-## Huấn luyện và tổng kết trận 0.22.0
+## Huấn luyện và tổng kết trận 0.23.0
 
 Sau khi TFT chuyển sang màn hình kết quả, **Huấn luyện → Tổng kết trận** tự mở. Chọn kỹ năng để xem điểm từng vòng, hướng xử lý và tiến bộ so với tối đa 5 ván trước cùng bản vá và chế độ. **Luyện lại vòng** đưa tình huống sang Phòng tập. **Đặt mục tiêu luyện** bật lời nhắc trong các ván sau.
 
-Điểm S–D dựa trên mốc luyện tập nội bộ. Amee cần ít nhất 3 vòng có dữ liệu cho mỗi kỹ năng và 3 kỹ năng để tính điểm chung. Thứ hạng do người chơi nhập riêng. Báo cáo lưu cục bộ tối đa 20 ván, bắt đầu từ khi chạy phiên bản này.
+Sáu kỹ năng gồm **Eco, Flex, Def máu, Tempo, Dùng đồ và Xây sân**. Flex cần 2 tình huống, các kỹ năng khác cần 3 vòng đủ dữ liệu. Từ 3 kỹ năng đã chấm, Amee tính điểm trung bình và tier S–D theo mốc luyện tập. **May mắn shop** được thống kê riêng. Có thể kiểm tra và sửa % máu đầu vòng trong báo cáo. Thứ hạng do người chơi nhập riêng. Amee lưu cục bộ tối đa 20 ván.
 
 ## Overlay
 

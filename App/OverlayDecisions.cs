@@ -17,6 +17,7 @@ sealed partial class OverlayManager
         goldScan.Next=0;
         priorGold=null;
         roundStarted=lastDecision=0;
+        ResetSkillSignals();
     }
 
     static int? ReadGold(LevelReader.HudWord[][] words)
@@ -54,7 +55,11 @@ sealed partial class OverlayManager
                     ReadGold(await ocr.ReadRegion(window,box.X,box.Y,box.W,box.H,h<900?4:3)),gold=>
                 {
                     if(Archive.Current!=game || detectedRound!=round || carouselOpen || augmentTracker.Active)return;
-                    if(gold!=null && gold==priorGold)row.Gold=gold;
+                    if(gold is int wallet && gold==priorGold)
+                    {
+                        row.Gold=wallet;
+                        row.GoldPeak=Math.Max(row.GoldPeak??0,wallet);
+                    }
                     priorGold=gold;
                 });
             }
@@ -120,6 +125,27 @@ sealed partial class OverlayManager
             string role=units.GetProperty(u.Id).GetProperty("role").GetString()??"";
             return role.Contains("Tank") || role.Contains("Fighter");
         });
+        row.DamageUnits=row.Units.Count(u=>!units.GetProperty(u.Id).GetProperty("role").GetString()!.Contains("Tank"));
+        row.GearFit=row.GearChecked=0;
+        var items=data.GetProperty("items");
+        var template=tracking?Boards.EnumerateArray().FirstOrDefault(b=>b.GetProperty("lv").GetInt32()==row.Level):default;
+        foreach(var owner in row.Units)
+        {
+            foreach(string id in owner.Items)
+            {
+                if(!items.TryGetProperty(id,out var item) || item.GetProperty("group").GetString()!="Trang bị hoàn chỉnh")continue;
+                var champion=units.GetProperty(owner.Id);
+                var cell=template.ValueKind==JsonValueKind.Object?template.GetProperty("cells").EnumerateArray()
+                    .FirstOrDefault(c=>c.ValueKind==JsonValueKind.Object && UnitId(c)==owner.Id):default;
+                if(!champion.TryGetProperty("popular",out var popular) || popular.GetArrayLength()==0)continue;
+                row.GearChecked++;
+                if(popular.EnumerateArray().Any(k=>k.GetString()==id) ||
+                   cell.ValueKind==JsonValueKind.Object && cell.GetProperty("items").EnumerateArray().Any(k=>k.GetString()==id) ||
+                   champion.TryGetProperty("flex",out var choices) && choices.ValueKind==JsonValueKind.Object &&
+                   choices.TryGetProperty("normal",out var opts) && opts.EnumerateArray().Any(k=>k.GetProperty("id").GetString()==id))
+                    row.GearFit++;
+            }
+        }
         row.Upgraded=row.Units.Count(u=>u.Stars>=2);
         row.Parts=rack.Where(s=>s.StartsWith("DA_Component_")).Take(10).ToArray();
         row.Worn=fieldUnits.Sum(t=>t.Gear.Count(s=>!s.StartsWith("DA_Component_")));
@@ -127,7 +153,7 @@ sealed partial class OverlayManager
         row.Missing=[];
         if(tracking && row.Level is {} level)
         {
-            var board=Boards.EnumerateArray().FirstOrDefault(b=>b.GetProperty("lv").GetInt32()==level);
+            var board=template;
             if(board.ValueKind==JsonValueKind.Object)
             {
                 var planned=board.GetProperty("cells").EnumerateArray().Where(c=>c.ValueKind==JsonValueKind.Object).Select(UnitId).ToHashSet();
@@ -150,6 +176,10 @@ sealed partial class OverlayManager
             (game.Trial || r.Round%10 is not (4 or 7)));
         string Choose(string text){row.Advice=text;return text;}
         if(row.Round<21 || !game.Trial && row.Round%10 is 4 or 7)return "";
+        int? loss=previous?.HpPercent-row.HpPercent;
+        bool danger=!game.Trial && previous!=null && (row.Round==previous.Round+1 ||
+            row.Round%10==5 && row.Round==previous.Round+2) && loss<=35 &&
+            loss>=(row.Round<30?6:row.Round<40?8:row.Round<50?10:12);
         if(Reliable(row) && row.Front==0)
         {
             var tank=row.Waiting.Select(u=>u.Id)
@@ -164,6 +194,14 @@ sealed partial class OverlayManager
                 craft[4].GetProperty("ready").GetBoolean())
                 return Choose($"Tồn {parts.Length} mảnh. Ghép {items.GetProperty(craft[2].GetString()!).GetProperty("n").GetString()} cho {UnitName(craft[3].GetString()!)}.");
             return Choose($"Còn {parts.Length} mảnh qua hai vòng. Kiểm tra đồ dùng được cho tuyến trước.");
+        }
+        if(danger)
+        {
+            if(Reliable(row) && row.Level>row.Board && row.Bench>0)
+                return Choose($"Vừa mất khoảng {loss}% máu. Kiểm tra ô trống và đưa quân dự bị mạnh nhất lên sân.");
+            if(Reliable(row) && row.Waiting.FirstOrDefault(u=>u.Stars>=2 && row.Units.All(t=>t.Id!=u.Id)) is {} sub)
+                return Choose($"Vừa mất khoảng {loss}% máu. Thử dùng {UnitName(sub.Id)} {sub.Stars}★ đang chờ để giữ máu.");
+            return Choose($"Vừa mất khoảng {loss}% máu. So lại vị trí chủ lực và ưu tiên nâng sân trước khi tích tiếp.");
         }
         if(row.Target is {} target && row.Level is {} level && level<target)
         {
@@ -189,21 +227,21 @@ sealed partial class OverlayManager
                 return Choose($"Hai vòng thiếu khung. Xem hướng {UnitName(alternative.Route.Carry)} ({alternative.Route.Tier}), giữ {alternative.Keep}/{current} tướng.");
             }
         }
-        if(!game.Trial && row.Gold is >=18 and <50 && row.Gold%10>=8)
+        if(!game.Trial && row.HpPercent is not <35 && row.Gold is >=18 and <50 && row.Gold%10>=8)
         {
             int gold=row.Gold.Value,limit=gold/10*10+10;
             return Choose($"{gold} vàng · Thiếu {limit-gold} để chạm {limit}. Nếu sân ổn, hoãn roll một vòng.");
         }
         string goal=game.Focus switch
         {
-            "economy" when !game.Trial && row.Round<=36 && row.Gold is {} wallet=>
-                $"Mốc luyện { (row.Round<25?10:row.Round<32?20:30) } vàng · Đang có {wallet}. Chừa tiền lãi nếu sân ổn.",
-            "stars" when row.Round>=31 && Reliable(row) && row.Units.All(u=>u.Stars>0)=>
-                $"Mục tiêu nâng sao · {row.Upgraded}/{row.Units.Length} quân đạt 2★. Ưu tiên nâng tướng cầm đồ.",
+            "economy" when !game.Trial && row.Round<=41 && row.HpPercent is not <35 && row.Gold is {} wallet=>
+                $"Mốc luyện { (row.Round<25?10:row.Round<32?20:row.Round<35?30:40) } vàng · Đang có {wallet}. Chừa tiền lãi nếu sân ổn.",
+            "def" when !game.Trial && row.HpPercent is {} hp=>
+                $"Còn khoảng {hp}% máu. Tập trung sát thương để hạ sớm một mục tiêu, nhất là khi đánh chuỗi thua.",
             "items" when row.Round>=25 && row.Parts.Length>2=>$"Còn {row.Parts.Length} mảnh. Thử ghép sớm một món phòng thủ.",
-            "front" when Reliable(row) && row.Level>=6 && row.Front<2=>"Mục tiêu tuyến trước · Tìm thêm một tướng chống chịu.",
-            "plan" when row.Needed>0 && Reliable(row)=>$"Khung đã ghim · {row.Matched}/{row.Needed} quân khớp ở cấp {row.Level}.",
-            "tempo" when row.Target!=null && row.Level!=null=>$"Nhịp cấp · Đang ở cấp {row.Level}, giáo án đặt mốc {row.Target}.",
+            "board" or "front" when Reliable(row) && row.Level>=6 && row.Front<2=>"Xây sân · Tìm thêm một tướng chống chịu.",
+            "flex" or "plan" when Reliable(row) && row.Upgraded>0=>$"Flex · Giữ {row.Upgraded} quân đã nâng sao đến khi có tướng thay và người nhận đồ.",
+            "tempo" or "stars" when row.GoldPeak-row.Gold>=10=>$"Vừa giảm {row.GoldPeak-row.Gold} vàng. Kiểm tra nâng cấp có thể đưa lên sân trước khi roll tiếp.",
             _=>""
         };
         if(goal.Length>0)return Choose(goal);

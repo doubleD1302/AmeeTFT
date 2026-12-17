@@ -425,6 +425,8 @@ sealed partial class OverlayManager
                 byte[] crop=new byte[cw*ch*4];
                 new FormatConvertedBitmap(reduced,PixelFormats.Bgra32,null,0).CopyPixels(new Int32Rect(0,top,cw,ch),crop,cw*4,0);
                 var visibleItems=await Task.Run(()=>itemVision!.Read(crop,cw,top,h));
+                int? meter=TacticianBar.Read(crop,cw,h);
+                if(meter is null or <98)throw new Exception($"Tactician meter at {h}: {meter}");
                 itemReports.Add($"{h} · {visibleItems.Rack.Length} rack · {string.Join(" ",visibleItems.Bars.Select(x=>$"{x.X}/{x.Y}={string.Join(",",x.Gear)}"))}");
                 if(!visibleItems.Rack.SequenceEqual(equipment.Rack) ||
                     !visibleItems.Worn.SequenceEqual(["DA_InfinityEdge"]) ||

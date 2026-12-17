@@ -98,3 +98,28 @@
  .mr-data span+span{border:0;padding-left:0}
  .mr-toolbar label{flex-wrap:wrap}
 }
+
+.mr-row strong small,.mr-luck small{display:block;font-weight:400;font-size:12px;text-align:left;line-height:1.35;margin-top:2px}
+.mr-focus h2 small{font-weight:500;margin-left:6px}
+.mr-box .mr-luck{border:1px solid #463f67;border-radius:10px;background:linear-gradient(106deg,#26243d,#1a2034);padding:10px 12px}
+.mr-luck summary{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:10px;color:#e4dbff;line-height:1.35;font-size:14px}
+.mr-result{font-size:13px;text-align:right;color:#dbc3ff}
+.mr-result small{text-align:right}
+.mr-box summary:hover{color:var(--accent)}
+.mr-health summary{font-weight:600;font-size:15px}
+.mr-health summary span{font-weight:400;font-size:13px;margin-left:5px;color:var(--muted)}
+.mr-health p,.mr-shop,.mr-shop p{font-size:13px;margin-top:10px}
+.mr-hp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;padding:15px 0}
+.mr-hp-grid label{display:grid;gap:4px;text-align:center;font-size:13px;color:#9eafcb}
+.mr-hp-grid input{width:100%;padding:6px 3px 6px 9px;text-align:center;background:#0b1322;color:#81eac9;border-radius:6px}
+.mr-hp-grid input::placeholder{color:#a7b8d5}
+.mr-round .mr-hp{color:#8ce4c3;margin-bottom:4px}
+.mr-shop{border-top:1px solid #2a3850;padding-top:12px;color:#d7c5ff}
+.mr-shop p{margin-top:3px}
+.mr-focus details{margin:0}
+@container (max-width:590px){
+ .mr-row strong small{display:none}
+ .mr-luck summary{grid-template-columns:30px 1fr}
+ .mr-result{grid-column:2}
+ .mr-result,.mr-result small{text-align:left}
+}

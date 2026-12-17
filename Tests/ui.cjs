@@ -485,16 +485,28 @@ const { chromium } = require("playwright-core"),
         rounds:[21,22,23,25,26,31,32,33,35,36,41,42,43,45,46,51].map(round=>({
           round,units,waiting:[unit("DA_Amumu19")],parts:Array(4).fill("DA_Component_NeedlesslyLargeRod"),
           level:5,target:5,gold:23,guide:"431000",board:5,bench:1,front:round<=33?0:1,
-          samples:4,worn:1,upgraded:1,upgrades:[],needed:5,matched:4
+          samples:4,worn:1,upgraded:1,upgrades:[],needed:5,matched:4,
+          hpPercent:round<25?100:round<32?90:round<43?76:60,
+          shops:1,shopSlots:3,shopExpected:.4,shopVariance:.32,shopHits:round%2,shopTargets:["DA_Ziggs19"]
         }))};
       setReports([game,{...game,id:"prior",rounds:[]}]);
     });
     await hit("mode:5");
     assert.equal(await p.locator(".mr-row").count(),6);
-    await hit("match:metric,front");
+    assert.match(await p.locator(".mr-luck").innerText(),/May mắn shop/);
+    await hit("match:metric,def");
+    await hit("match:hp");
+    await p.locator('[data-hp="22"]').fill("98");
+    await hit("match:saveHp");
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.ameeReports)[0].rounds[1].hpCorrection),98);
+    await hit("match:round,21");
+    assert.match(await p.locator(".mr-round").innerText(),/100% → 98%/);
+    await hit("match:metric,flex");
+    assert.match(await p.locator(".mr-focus").innerText(),/Xoay bài/);
+    await hit("match:metric,board");
     assert.match(await p.locator(".mr-focus").innerText(),/Amumu/);
-    await hit("match:focus,front");
-    assert.match(await p.locator('[data-a="match:focus,front"]').innerText(),/Bỏ chọn/);
+    await hit("match:focus,board");
+    assert.match(await p.locator('[data-a="match:focus,board"]').innerText(),/Bỏ chọn/);
     await hit("match:metric,items");
     assert.match(await p.locator(".mr-focus").innerText(),/Lulu/);
     await p.selectOption("#reportPlace","3");
@@ -506,6 +518,8 @@ const { chromium } = require("playwright-core"),
     assert.match(await p.locator(".lab").innerText(),/Luyện lại vòng 3-3/);
     assert.equal(await p.locator('[data-amount="gold"]').inputValue(),"23");
     await hit("mode:5");
+    await p.locator(".mr-luck summary").click();
+    await p.locator("#reportHp summary").click();
     for (const width of [390,760,960,1280]) {
       await p.setViewportSize({width,height:780});
       const diff=await p.locator("#page").evaluate(e=>e.scrollWidth-e.clientWidth);

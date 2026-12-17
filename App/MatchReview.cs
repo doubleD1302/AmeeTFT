@@ -37,6 +37,15 @@ sealed class ReviewRound
     public int Round {get;set;}
     public int? Level {get;set;}
     public int? Gold {get;set;}
+    public int? GoldPeak {get;set;}
+    public int? HpPercent {get;set;}
+    public int? HpCorrection {get;set;}
+    public int Shops {get;set;}
+    public int ShopSlots {get;set;}
+    public int ShopHits {get;set;}
+    public double ShopExpected {get;set;}
+    public double ShopVariance {get;set;}
+    public string[] ShopTargets {get;set;}=[];
     public int? Target {get;set;}
     public string Guide {get;set;}="";
     public int Samples {get;set;}
@@ -50,6 +59,9 @@ sealed class ReviewRound
     public int? Needed {get;set;}
     public int Inferred {get;set;}
     public int? Worn {get;set;}
+    public int? DamageUnits {get;set;}
+    public int? GearFit {get;set;}
+    public int? GearChecked {get;set;}
     public string[] Parts {get;set;}=[];
     public ReviewUnit[] Units {get;set;}=[];
     public List<string> Upgrades {get;set;}=[];
@@ -93,7 +105,7 @@ sealed class MatchArchive(Storage store)
         store.Save("recording","{}");
         return game;
     }
-    public void Edit(string id,int? place,bool remove)
+    public void Edit(string id,int? place,bool remove,J health=default)
     {
         var history=History();
         if(history.ValueKind!=JsonValueKind.Array || place is <1 or >8)return;
@@ -106,6 +118,14 @@ sealed class MatchArchive(Storage store)
             var row=list[index].Deserialize<GameReview>(json)!;
             if(row.Trial)return;
             row.Placement=place;
+            if(health.ValueKind==JsonValueKind.Object)
+                foreach(var round in row.Rounds)
+                    if(health.TryGetProperty(round.Round.ToString(),out var value))
+                    {
+                        if(value.ValueKind==JsonValueKind.Null)round.HpCorrection=null;
+                        else if(value.ValueKind==JsonValueKind.Number && value.TryGetInt32(out int hp) && hp is >=1 and <=100)
+                            round.HpCorrection=hp;
+                    }
             list[index]=JsonSerializer.SerializeToElement(row,json);
         }
         store.Save("completedGames",JsonSerializer.Serialize(list));

@@ -34,14 +34,20 @@ sealed partial class OverlayManager
         if (!(Scouting || visible && Ready || Archive.Current!=null) || labelMode || carouselOpen || augmentTracker.Active ||
             itemVision is not {} vision || w<h || w>5120 || h>2880 || progressMenu.IsVisible) return;
         int top=h/6, width=w*9/10, height=h*77/100-top;
+        int round=detectedRound;
+        bool health=NeedHealth(round);
         StartScan<ItemVision.Reading?>(itemScan,w,h,420,(window,reader) =>
         {
             var pixels=reader.CaptureVisible(window,0,top,width,height);
-            return Task.FromResult(pixels==null?null:vision.Read(pixels,width,top,h));
+            return Task.FromResult(pixels==null?null:vision.Read(pixels,width,top,h,health));
         }, sample =>
         {
             if (sample!=null && (Scouting || visible && Ready || Archive.Current!=null) && !labelMode && !carouselOpen &&
-                !augmentTracker.Active && !progressMenu.IsVisible) ObserveEquipment(sample);
+                !augmentTracker.Active && !progressMenu.IsVisible)
+            {
+                ObserveEquipment(sample);
+                if(health && detectedRound==round)ObserveHealth(round,sample.HpPercent);
+            }
         });
     }
 

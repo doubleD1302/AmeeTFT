@@ -209,7 +209,8 @@ sealed partial class Shell : Window
                 case "editReport":
                     overlays.Archive.Edit(m.GetProperty("id").GetString()!,
                         m.TryGetProperty("place",out var place) && place.ValueKind==JsonValueKind.Number?place.GetInt32():null,
-                        m.TryGetProperty("remove",out var remove) && remove.ValueKind==JsonValueKind.True);
+                        m.TryGetProperty("remove",out var remove) && remove.ValueKind==JsonValueKind.True,
+                        m.TryGetProperty("health",out var corrections)?corrections:default);
                     Post(new{type="reviewSaved",history=overlays.Archive.History()});
                     break;
                 case "sync" when !smoke: await CheckUpdates(true); break;

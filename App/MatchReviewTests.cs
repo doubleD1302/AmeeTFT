@@ -20,6 +20,7 @@ sealed partial class OverlayManager
         string[] ids=["DA_Ashe19","DA_Lulu19","DA_Syndra19","DA_Ziggs19","DA_Amumu19"];
         foreach(var t in field.Visible)field.Assign(t,ids[iUnit++]);
         confirmedStars[ids[0]]=2;
+        confirmedStars["DA_Syndra19"]=1;
         lastReadAt=600;
         RecordRound(game,row,700);
         if(row.Board!=4 || row.Bench!=1 || row.Waiting.Single().Id!=ids[4] || row.Upgraded!=1 ||
@@ -28,6 +29,20 @@ sealed partial class OverlayManager
         row.Front=1;
         row.Gold=23;
         if(!Decision(game,row).Contains("30 vàng"))throw new Exception("Missing practice goal");
+        ResetSkillSignals();
+        row.HpPercent=80;
+        row.Samples=4;
+        var next=game.At(33)!;
+        next.HpPercent=70;
+        if(!Decision(game,next).Contains("mất khoảng 10%"))throw new Exception("Damage warning");
+        var names=new[]{"DA_Syndra19","DA_Annie19","DA_Yorick19","DA_Taric19","DA_Amumu19"}.Select(ShopKey).ToArray();
+        CountShop(game,33,names[..4]);
+        CountShop(game,33,names);
+        CountShop(game,33,names);
+        if(next.Shops!=1 || next.ShopTargets.Length==0 || next.ShopExpected<=0 || next.ShopHits!=1)
+            throw new Exception($"Shop filter {next.Shops}/{next.ShopHits} {string.Join(',',next.ShopTargets)}");
+        CountShop(game,33,names.Reverse().ToArray());
+        if(next.Shops!=2 || next.ShopHits!=2)throw new Exception("Changed shop missed");
         var candidate=routes.First(r=>!r.Conditional && r.Hero==null && RankPoints(r.Tier)>=3 && r.Boards.ContainsKey(6));
         foreach(int code in new[]{35,36})
         {
@@ -46,10 +61,41 @@ sealed partial class OverlayManager
         ResetTracking();
     }
 
+    static void TestMeter()
+    {
+        const int width=360;
+        byte[] pixels=new byte[width*90*4];
+        void Bar(int left,int n)
+        {
+            void Pixel(int x,int y,byte b,byte g,byte r)
+            {
+                int i=4*(y*width+left+x);
+                pixels[i]=b;pixels[i+1]=g;pixels[i+2]=r;
+            }
+            for(int x=0;x<114;x++)
+            {
+                Pixel(x,26,104,110,112);
+                Pixel(x,47,104,110,112);
+            }
+            for(int y=30;y<44;y++)
+            {
+                Pixel(117,y,104,110,112);
+                for(int x=0;x<n;x++)Pixel(x,y,60,200,80);
+            }
+        }
+        Bar(23,57);
+        if(TacticianBar.Read(pixels,width,1200)!=50)throw new Exception("Half HP bar");
+        Bar(190,98);
+        if(TacticianBar.Read(pixels,width,1200)!=null)throw new Exception("Ambiguous HP meter");
+        Array.Clear(pixels);
+        if(TacticianBar.Read(pixels,width,1200)!=null)throw new Exception("Missing meter treated as zero");
+    }
+
     // --smoke uses a separate database and a scripted game, never the real log.
     internal GameReview TestMatchReports()
     {
         TestRoundSignals();
+        TestMeter();
         string log=Path.Combine(Program.Root,"end-review.log");
         var started=new DateTime(2026,12,16,15,5,30);
         var probe=new MatchPresence(log);
@@ -85,6 +131,15 @@ sealed partial class OverlayManager
             row.Matched=level-1;
             row.Upgraded=level-3;
             row.Gold=code<25?10:code==32?8:code<36?23:36;
+            row.GoldPeak=row.Gold+(code is 32 or 33 or 42 or 46?16:0);
+            row.HpPercent=new[]{100,100,94,85,85,80,72,60,60,56,55,55,45,45,35,24,24,18}[game.Rounds.Count-1];
+            row.ShopTargets=["DA_Syndra19","DA_Ziggs19"];
+            row.Shops=2;
+            row.ShopSlots=4;
+            row.ShopExpected=.44;
+            row.ShopVariance=.38;
+            row.ShopHits=code%10<=3?1:0;
+            row.DamageUnits=2;
             row.Parts=Enumerable.Repeat("DA_Component_NeedlesslyLargeRod",code>=25 && code<42?5:1).ToArray();
             row.Worn=1;
             row.Units=team.Take(level).Select((id,i)=>new ReviewUnit(id,i<level-3?2:1,
@@ -104,7 +159,10 @@ sealed partial class OverlayManager
         var result=archive.Complete(key)??throw new Exception("Missing game");
         Append("TFT: [Standalone] Entering LobbyState[ETFTLobbyState::EndOfGameSummary]");
         if(archive.Complete(probe.CompletedKey!)!=null || archive.History().GetArrayLength()!=1)throw new Exception("Duplicate game");
-        archive.Edit(key,4,false);
+        archive.Edit(key,4,false,System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string,int>{{"22",98},{"32",-1}}));
+        var saved=archive.History()[0].GetProperty("rounds");
+        if(saved[1].GetProperty("hpCorrection").GetInt32()!=98 ||
+            saved[6].GetProperty("hpCorrection").ValueKind!=System.Text.Json.JsonValueKind.Null)throw new Exception("HP correction");
         archive.Edit(key,9,false);
         if(archive.History()[0].GetProperty("placement").GetInt32()!=4)throw new Exception("Placement");
         var original=archive.History().GetRawText();

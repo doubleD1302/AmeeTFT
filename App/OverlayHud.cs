@@ -202,6 +202,8 @@ sealed partial class OverlayManager
         if (augmentTracker.Active || labelMode) { shopMarks.Hide(); return; }
         var names=rowHits.OrderBy(r=>r.Location.X).Select(r=>r.Name).ToArray();
         if(!AcceptOffers(names,Environment.TickCount64))return;
+        if(Archive.Current is {Trial:false} game && names.Length==5 && !carouselOpen)
+            CountShop(game,detectedRound,names);
         var wanted = new HashSet<string>();
         void Add(J cells)
         {

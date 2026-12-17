@@ -1,4 +1,4 @@
-import { analyzeMatch, compareMatches, roundText, reviewAction, weakWindow } from "./match-analysis.js";
+import { analyzeMatch, compareMatches, roundText, reviewAction, weakWindow, health, focusKey } from "./match-analysis.js";
 import { eligible, freshLab, cleanLab, options } from "./training.js";
 import { compCore } from "./comps.js";
 
@@ -16,20 +16,32 @@ const gradeTag=grade=>`<span class="mr-tier" data-grade="${grade}">${grade}</spa
 const action=(value,text,cl="",title="")=>`<button class="${cl}" data-a="match:${value}" ${title?`title="${title}"`:""}>${text}</button>`;
 
 function ribbon(m,peer){
-  if(m.score==null)return `<small>${m.data.length}/3 vòng</small>`;
+  if(m.score==null)return `<small>${m.data.length}/${m.min} vòng</small>`;
   if(!peer.n)return `<small>${m.data.length} vòng</small>`;
   const change=m.score-peer.baseline;
   return `<small class="${change<0?"mr-down":change>0?"mr-up":""}" title="So với trung bình ${peer.n} ván trước cùng bản vá và chế độ">${change>0?"+":""}${change} đ</small>`;
 }
-function criteria(a,peers){
+function luckPanel(luck){
+  const {slots,hits,expected,shops,grade,label}=luck;
+  return `<details class="mr-luck"><summary>
+    ${gradeTag(grade)}<span><strong>May mắn shop</strong><small>Tách khỏi điểm kỹ năng</small></span>
+    <span class="mr-result">${label}<small>${hits} lần trúng · Kỳ vọng ${expected.toFixed(1)}</small></span>
+    </summary>
+    <p>Amee đã thấy ${shops} shop đủ 5 tướng, trong đó ${slots} ô có giá trùng với tướng cần tìm. Bấm vào từng vòng ở dưới để xem danh sách mục tiêu.</p>
+    <p>Mục tiêu lấy từ khung ghim ở vòng trước, hoặc các quân 1★ đã nhận diện trên sân nếu chưa ghim. Mỗi ô cùng giá được so với tỷ lệ tên mục tiêu trong danh mục cùng giá. Bỏ tên trùng và tướng cần mở khóa.</p>
+    <p>Cần 5 shop, 15 ô phù hợp, kỳ vọng ít nhất 3 lần trúng và phương sai từ 2. B gần kỳ vọng, A và C lệch từ 0,65 độ lệch chuẩn, S và D từ 1,5. Đây là ước tính vì Amee chưa biết số bản còn lại trong bể tướng, các shop bỏ lỡ hay cơ chế đặc biệt.</p>
+    </details>`;
+}
+function criteria(a,peers,trial){
   return `<section class="mr-box mr-metrics">
     <div class="mr-between"><h3>Điểm từng kỹ năng</h3><span>${a.rated.length}/6 đã chấm</span></div>
     ${a.scores.map(m=>action("metric,"+m.id,
-      `${gradeTag(m.grade)}<strong>${m.name}</strong><i class="mr-bar" data-grade="${m.grade}"><i style="width:${m.score??0}%"></i></i>
+      `${gradeTag(m.grade)}<strong>${m.name}<small>${m.label}</small></strong><i class="mr-bar" data-grade="${m.grade}"><i style="width:${m.score??0}%"></i></i>
       <b>${m.score??"—"}</b>${ribbon(m,peers[m.id])}`,
       "mr-row"+(m.id===metric?" is-selected":""))).join("")}
+    ${trial?"":luckPanel(a.luck)}
     <details><summary>Cách tính tier và độ tin cậy</summary>
-      <p>Mỗi kỹ năng cần ít nhất 3 vòng có dữ liệu, mỗi vòng có từ 2 lần quan sát. Bỏ giai đoạn 1, vòng đi chợ và vòng quái cuối giai đoạn ở chế độ thường. Chỉ đánh giá tướng khi nhận diện được ít nhất 80% số quân trên sân và sân có ít nhất 3 quân, thiếu tối đa 1 quân so với cấp.</p>
+      <p>Flex cần 2 tình huống thích nghi. Mỗi kỹ năng khác cần 3 vòng đủ dữ liệu, mỗi vòng có từ 2 lần quan sát. Trận thường bỏ giai đoạn 1, vòng đi chợ và vòng quái cuối giai đoạn. Khi chấm Xây sân, Flex và Tempo cần nhận diện ít nhất 80% của ít nhất 3 quân, thiếu tối đa 1 quân so với cấp.</p>
       <p>Điểm chung là trung bình các kỹ năng đủ mẫu, tối thiểu 3 kỹ năng. S từ 90, A từ 75, B từ 60, C từ 40, D dưới 40. Đây là mốc luyện tập của Amee, không phản ánh thứ hạng xếp hạng. Dấu ± so với tối đa 5 ván trước cùng chế độ và bản vá.</p>
       <p>${a.scores.find(s=>s.id===metric).rule}</p>
     </details>
@@ -39,23 +51,37 @@ function criteria(a,peers){
 function coaching(ctx,a,m,peer){
   const {S,h,db}=ctx;
   const weak=m.weakest;
-  const focus=S.reviewFocus===m.id;
-  const suggestion=m.id==="plan" && weak?.row.pivot && db.comps.find(c=>c.id===weak.row.pivot&&eligible(c));
+  const focus=focusKey(S.reviewFocus)===m.id;
+  const suggestion=m.id==="flex" && weak?.row.pivot && db.comps.find(c=>c.id===weak.row.pivot&&eligible(c));
   const run=weakWindow(m);
   const chain=peer.low>=2&&m.score!=null&&m.score<60;
   return `<section class="mr-box mr-focus">
     <div class="mr-between"><span class="mr-kicker">${m.score==null?"CẦN THÊM DỮ LIỆU":chain?"ĐIỂM YẾU LẶP LẠI":m.score<75?"ƯU TIÊN CẢI THIỆN":"CỦNG CỐ KỸ NĂNG"}</span>${gradeTag(m.grade)}</div>
-    <h2>${m.name}</h2>
+    <h2>${m.name} <small>${m.label}</small></h2>
     ${m.score!=null?`<p class="mr-fact">${action("round,"+weak.round,roundText(weak.round))} ${h(weak.detail)}</p>
       <p>${h(reviewAction(db,m,weak))}</p>
       ${run?`<div class="mr-fact mr-run">${action("round,"+run.first.round,roundText(run.first.round)+" → "+roundText(run.last.round))} ${run.count} vòng liền dưới 60 điểm${run.recovery?` · Phục hồi ở ${action("round,"+run.recovery.round,roundText(run.recovery.round))}`:""}</div>`:""}
       <small>${m.strong}/${m.data.length} vòng đạt ít nhất 90 điểm.${peer.n?` Trung bình ${peer.n} ván trước đạt ${peer.baseline}/100.`:""}${chain?` Có ${peer.low} ván trước dưới 60 điểm.`:""}</small>`:
-      `<p>Đọc được ${m.data.length} vòng đủ điều kiện. Cần thêm ${3-m.data.length} vòng để chấm.</p><p>${m.rule}</p>`}
+      `<p>${current().trial && ["def","economy"].includes(m.id)?"Không chấm mục này trong Gà Máy.":m.id==="flex"?"Chưa thấy đủ tình huống cần xoay bài. Sân ổn và giữ nguyên bài vẫn là lựa chọn hợp lý.":m.id==="def"?"Cần cặp số máu trước và sau giao tranh. Bạn có thể bổ sung các mốc còn thiếu.":`Đọc được ${m.data.length} vòng đủ điều kiện. Cần thêm ${m.min-m.data.length} vòng để chấm.`}</p><p>${m.rule}</p>`}
+    ${m.score!=null?`<details><summary>Vì sao được ${m.score} điểm?</summary><p>${m.rule}</p><p>Lấy trung bình ${m.data.length} vòng đủ dữ liệu. Chọn từng cột bên dưới để xem điểm của vòng đó.</p></details>`:""}
+    ${m.id==="def"&&!current().trial?action("hp","Xem và sửa mốc máu","mr-auto"):""}
     <div class="mr-drill"><strong>Bài tập ván sau</strong><p>${h(m.drill)}</p>
     <div class="mr-actions">${action("focus,"+m.id,focus?"Đang theo dõi · Bỏ chọn":"Đặt mục tiêu luyện",focus?"":"primary")}
     ${suggestion? action("guide,"+suggestion.id,"Xem hướng xoay"):""}
     ${a.priorities.length>1 ? action("metric,"+(a.priorities.find(v=>v.id!==metric)?.id||m.id),"Điểm yếu khác →"):""}</div></div>
   </section>`;
+}
+
+function meterEditor(game){
+  const rows=game.rounds.filter(r=>r.samples>=2 && r.round>=21);
+  if(game.trial || !rows.length)return "";
+  return `<details class="mr-box mr-health" id="reportHp">
+    <summary>Máu đầu vòng <span>${rows.filter(r=>health(r)!=null).length}/${rows.length} mốc · Kiểm tra và chỉnh sửa</span></summary>
+    <p>Nhập % máu của Linh Thú đầu mỗi vòng (1–100). Số mờ là kết quả đọc từ thanh máu. Xóa số tự nhập để dùng lại dữ liệu gốc. Bỏ trống nếu chưa biết.</p>
+    <div class="mr-hp-grid">${rows.map(r=>`<label>${roundText(r.round)}
+      <input type="number" min="1" max="100" step="1" data-hp="${r.round}" aria-label="Máu đầu vòng ${roundText(r.round)}" placeholder="${r.hpPercent??"—"}" value="${r.hpCorrection??""}"></label>`).join("")}</div>
+    <div class="mr-actions">${action("saveHp","Lưu và chấm lại","primary")}${action("cancelHp","Hủy")}</div>
+    </details>`;
 }
 
 function timeline(ctx,game,a,m){
@@ -83,6 +109,7 @@ function timeline(ctx,game,a,m){
     <div class="mr-round">
       <div><span class="mr-kicker">VÒNG ${roundText(r.round)}</span>
       <h3>${r.level?`Cấp ${r.level}`:"Chưa rõ cấp"}${r.gold!=null?` · ${r.gold} vàng`:""}</h3>
+      ${health(r)!=null?`<p class="mr-hp">♥ ${health(r)}% máu · ${r.hpCorrection!=null?"Tự nhập":"Ước tính"}</p>`:""}
       <small>${r.board!=null?`Sân ${r.board} · Chờ ${r.bench} · Nhận diện ${r.units.length}/${r.board}`:"Chưa xác nhận số quân"}</small></div>
       <div><div class="mr-faces">${r.units.map(unit).join("")||"<small>Chưa xác nhận tên tướng trên sân</small>"}</div>
       ${r.waiting?.length?`<div class="mr-faces mr-bench"><small>Chờ</small>${r.waiting.map(unit).join("")}</div>`:""}
@@ -93,6 +120,8 @@ function timeline(ctx,game,a,m){
       ${r.advice?`<p><small>Nhắc trong trận · ${h(r.advice)}</small></p>`:""}
       ${grade && grade.value>=90?`<p>Đã đạt mốc luyện tập ở vòng này.</p>`:""}</div>
     </div>
+    ${r.shops?`<div class="mr-shop"><b>Shop vòng ${roundText(r.round)}</b> · ${r.shopHits} lần trúng trong ${r.shopSlots} ô cùng giá · Kỳ vọng ${r.shopExpected.toFixed(1)}
+      <p>Tìm trước khi mở shop · ${r.shopTargets.map(id=>h(db.units[id]?.n??"")).filter(Boolean).join(", ")}</p></div>`:""}
   </section>`;
 }
 export function reportView(ctx){
@@ -100,7 +129,7 @@ export function reportView(ctx){
   const setting=action("auto",S.autoReview===false?"Tự mở sau trận · Tắt":"Tự mở sau trận · Bật",S.autoReview===false?"":"mr-auto");
   if(!game)return `<div class="match-review"><section class="mr-box mr-empty">
     <span class="mr-kicker">PHÂN TÍCH TRẬN ĐẤU</span><h2>Ván tiếp theo của bạn</h2>
-    <p>Mở Amee khi chơi TFT. Khi game chuyển sang màn hình kết quả, báo cáo sẽ xuất hiện tại đây. Amee lưu 20 ván gần nhất trên máy.</p>
+    <p>Mở Amee khi chơi TFT. Sau trận, bạn sẽ thấy 6 kỹ năng và chỉ số may mắn shop riêng. Amee lưu 20 ván gần nhất trên máy.</p>
     <div class="mr-actions">${setting}${action("media","Phân tích ảnh hoặc video")}</div>
     <div class="mr-empty-grid">${analyzeMatch({rounds:[]}).scores.map(m=>`<div><b>${m.name}</b><p>${m.drill}</p></div>`).join("")}</div>
     </section></div>`;
@@ -110,7 +139,7 @@ export function reportView(ctx){
   const guide=db.comps.find(c=>c.id===game.guide);
   const owned=Object.entries(game.stars).filter(([id])=>db.units[id]).sort((a,b)=>b[1]-a[1]);
   const carry=guide?compCore(db,guide).carry:owned[0]?.[0];
-  const focus=a.scores.find(m=>m.id===game.focus);
+  const focus=a.scores.find(m=>m.id===focusKey(game.focus));
   const title=guide?guide.n:game.trial?"Thử Thách Của Gà Máy":"Đội hình tự chọn";
   const last=game.rounds.filter(r=>r.samples).at(-1);
   const score=a.overall==null?"Chưa đủ dữ liệu":`${a.overall}/100`;
@@ -125,7 +154,7 @@ export function reportView(ctx){
       ${carry?`<img class="mr-art" src="img/${h(carry)}_wide.png" alt="">`:""}
       <div class="mr-ring" style="--progress:${(a.overall??0)*3.6}deg"><b>${a.grade}</b></div>
       <div class="mr-intro">
-        <span class="mr-kicker">ĐÁNH GIÁ SAU TRẬN · ${score}</span><h2>${h(title)}</h2>
+        <span class="mr-kicker">ĐIỂM KỸ NĂNG · ${score}</span><h2>${h(title)}</h2>
         <div class="mr-data"><span>Bản ${h(game.patch)}</span><span>${count} vòng ghi nhận</span>
         ${last?`<span>Đến ${roundText(last.round)}</span>`:""}<span>${owned.length} tướng đã nhận diện</span></div>
         <p>${a.best?`Điểm mạnh · ${a.best.name} ${a.best.score}/100`:"Cần đủ mẫu ở 3 kỹ năng để chấm toàn trận."}
@@ -133,15 +162,16 @@ export function reportView(ctx){
       </div>
       ${guide&&eligible(guide)?action("guide,"+guide.id,"Xem giáo án ↗","mr-guide"):""}
     </section>
-    <div class="mr-columns">${criteria(a,peers)}${coaching(ctx,a,selectedMetric,peers[metric])}</div>
+    <div class="mr-columns">${criteria(a,peers,game.trial)}${coaching(ctx,a,selectedMetric,peers[metric])}</div>
     ${timeline(ctx,game,a,selectedMetric)}
+    ${meterEditor(game)}
     <footer>Điểm luyện tập dựa trên dữ liệu Amee đọc được. Thứ hạng do bạn nhập được lưu riêng. Dấu ? đánh dấu tên dự đoán. 20 ván gần nhất được lưu trên máy.</footer></div>`;
 }
 
-function persistEdit(ctx,remove){
+function persistEdit(ctx,remove,health){
   const g=current();
   if(!g)return;
-  if(ctx.bridge)ctx.send("editReport",{id:g.id,place:g.placement,remove});
+  if(ctx.bridge)ctx.send("editReport",{id:g.id,place:g.placement,remove,health});
   if(remove)setReports(history.filter(v=>v!==g));
   if(!ctx.bridge)localStorage.setItem("ameeReports",JSON.stringify(history));
 }
@@ -156,11 +186,12 @@ function practiceRound(ctx,row){
   state.gold=row.gold??state.gold;
   state.reserve=Math.min(50,Math.floor(state.gold/10)*10);
   state.xp=state.buy=0;
-  state.stage=metric==="plan"?4:["front","stars"].includes(metric)?2:3;
+  state.stage=metric==="flex"?4:["board","def"].includes(metric)?2:3;
   const lab=cleanLab(db,state);
   if(row.guide && options(db,lab).ready.some(r=>r.c.id===row.guide))lab.focus=row.guide;
-  const facts=[row.level?"cấp "+row.level:"", row.gold!=null?row.gold+" vàng":"",lab.units.length+" tướng",lab.parts.length+" mảnh trong kho"];
-  lab.replayNote=`Luyện lại vòng ${roundText(row.round)} · ${facts.filter(Boolean).join(" · ")}. Phòng tập mô phỏng cấp 4–9, dùng tối đa 12 tướng và 9 món hoàn chỉnh. Kiểm tra tên dự đoán. Máu, vị trí và các giá trị chưa đọc được là giả định. ${row.guide&&!lab.focus?"Chưa xác nhận đủ điều kiện bài đã ghim nên Amee gợi ý hướng khác. ":""}`;
+  const facts=[row.level?"cấp "+row.level:"", row.gold!=null?row.gold+" vàng":"",health(row)!=null?health(row)+"% máu":"",lab.units.length+" tướng",lab.parts.length+" mảnh trong kho"];
+  if(health(row)!=null)lab.hp=health(row);
+  lab.replayNote=`Luyện lại vòng ${roundText(row.round)} · ${facts.filter(Boolean).join(" · ")}. Phòng tập mô phỏng cấp 4–9, dùng tối đa 12 tướng và 9 món hoàn chỉnh. Kiểm tra tên dự đoán. Máu quy đổi về thang 100. Vị trí và các giá trị chưa đọc được là giả định. ${row.guide&&!lab.focus?"Chưa xác nhận đủ điều kiện bài đã ghim nên Amee gợi ý hướng khác. ":""}`;
   S.training=lab;
   ctx.save();
 }
@@ -177,6 +208,27 @@ export function reportInput(t,ctx,refresh){
 }
 export function reportEvent(arg,ctx,refresh,coachTab){
   const [kind,value]=arg.split(",");
+  if(kind==="hp"){
+    const form=document.getElementById("reportHp");
+    if(!form)return ctx.toast("Chưa ghi nhận đủ vòng để sửa máu.");
+    form.open=true;
+    form.scrollIntoView({block:"nearest"});
+    return;
+  }
+  if(kind==="saveHp"){
+    const values={};
+    for(const input of document.querySelectorAll("#reportHp input")){
+      if(!input.reportValidity())return;
+      values[input.dataset.hp]=input.value===""?null:input.valueAsNumber;
+    }
+    for(const r of current().rounds)if(Object.hasOwn(values,r.round))r.hpCorrection=values[r.round];
+    persistEdit(ctx,false,values);
+    metric="def";
+    point=null;
+    refresh(ctx);
+    document.querySelector(".mr-focus")?.scrollIntoView({block:"nearest"});
+    return;
+  }
   if(kind==="practice"){
     const row=current()?.rounds.find(r=>r.round===Number(value));
     if(!row || current().patch!==ctx.db.meta.patch)return;
@@ -192,7 +244,7 @@ export function reportEvent(arg,ctx,refresh,coachTab){
   if(kind==="media")coachTab(1);
   if(kind==="auto"){ctx.S.autoReview=ctx.S.autoReview===false;ctx.save();}
   if(kind==="focus"){
-    ctx.S.reviewFocus=ctx.S.reviewFocus===value?"":value;
+    ctx.S.reviewFocus=focusKey(ctx.S.reviewFocus)===value?"":value;
     ctx.save();
     ctx.toast(ctx.S.reviewFocus?"Amee sẽ nhắc mục tiêu ở ván sau.":"Đã bỏ mục tiêu.");
   }
