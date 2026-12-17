@@ -2,6 +2,7 @@ import { boardAdvice, overlaySteps, roadmap } from "./roadmap.js";
 import { augmentFits } from "./augment-fit.js";
 import { esc as h, styleName, tierOrder, validate, makeTeam, activeTraits, teamLevel, suggestedAugments, beachInstruments, instrumentSettings } from "./core.js";
 import { coachPage, coachEvent, coachInput, coachTab } from "./coach.js";
+import { setReports } from "./match-review.js";
 import { beginGuide } from "./studio.js";
 import { eligible } from "./training.js";
 import { progression, chosen, lineup, pinBoards } from "./levels.js";
@@ -1587,6 +1588,16 @@ const initial = new Promise((r) => (resolve = r));
 bridge?.addEventListener("message", (e) => {
   const m = e.data;
   if (m.type === "init") resolve(m);
+  if(m.type==="matchFinished"){
+    setReports(m.history,m.gameId);
+    if(m.open && S){
+      dismissPreview();
+      for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();
+      coachTab(5);
+      go("coach");
+    }else if(S)toast("Đã lưu ván đấu trong Huấn luyện → Tổng kết trận.");
+  }
+  if(m.type==="reviewSaved")setReports(m.history);
   if (m.type === "updateStatus") {
     updates = m;
     if ($("#updates")) $("#updates").innerHTML = updatePanel();
@@ -1652,6 +1663,7 @@ async function boot() {
     bridge ? initial : { state: JSON.parse(localStorage.getItem("nhipco") || "{}") },
   ]);
   trialSteps = trials;
+  setReports(bridge?info.history:JSON.parse(localStorage.getItem("ameeReports")||"[]"));
   indexCatalog(data);
   S = {
     current: C[0].id,

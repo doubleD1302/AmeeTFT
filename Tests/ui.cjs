@@ -472,6 +472,53 @@ const { chromium } = require("playwright-core"),
         if (diff > 2) errors.push([width, view, diff].join(":"));
       }
     }
+    // Report controls, insufficient evidence, responsive layout and local edits.
+    await p.setViewportSize({width:1280,height:850});
+    await hit("go:coach");
+    await hit("mode:5");
+    assert.equal(await p.locator(".mr-empty").count(),1);
+    await p.evaluate(async()=>{
+      const {setReports}=await import("./match-review.js");
+      const unit=id=>({id,items:[],stars:1,inferred:true});
+      const units=["DA_Lulu19","DA_Ashe19","DA_Annie19","DA_Yorick19","DA_Taric19"].map(unit);
+      const game={id:"sample",ended:"2026-12-17T10:30:00",patch:"19.2",guide:"431000",stars:{"DA_Ashe19":2},
+        rounds:[21,22,23,25,26,31,32,33,35,36,41,42,43,45,46,51].map(round=>({
+          round,units,waiting:[unit("DA_Amumu19")],parts:Array(4).fill("DA_Component_NeedlesslyLargeRod"),
+          level:5,target:5,gold:23,guide:"431000",board:5,bench:1,front:round<=33?0:1,
+          samples:4,worn:1,upgraded:1,upgrades:[],needed:5,matched:4
+        }))};
+      setReports([game,{...game,id:"prior",rounds:[]}]);
+    });
+    await hit("mode:5");
+    assert.equal(await p.locator(".mr-row").count(),6);
+    await hit("match:metric,front");
+    assert.match(await p.locator(".mr-focus").innerText(),/Amumu/);
+    await hit("match:focus,front");
+    assert.match(await p.locator('[data-a="match:focus,front"]').innerText(),/Bỏ chọn/);
+    await hit("match:metric,items");
+    assert.match(await p.locator(".mr-focus").innerText(),/Lulu/);
+    await p.selectOption("#reportPlace","3");
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.ameeReports)[0].placement),3);
+    await hit("match:round,33");
+    assert.match(await p.locator(".mr-round").innerText(),/3-3/);
+    await shots("review-ui");
+    await hit("match:practice,33");
+    assert.match(await p.locator(".lab").innerText(),/Luyện lại vòng 3-3/);
+    assert.equal(await p.locator('[data-amount="gold"]').inputValue(),"23");
+    await hit("mode:5");
+    for (const width of [390,760,960,1280]) {
+      await p.setViewportSize({width,height:780});
+      const diff=await p.locator("#page").evaluate(e=>e.scrollWidth-e.clientWidth);
+      if(diff>2)errors.push([width,"review",diff].join(":"));
+    }
+    await p.selectOption("#reportHistory","1");
+    assert.match(await p.locator(".mr-intro").innerText(),/Chưa đủ dữ liệu/i);
+    await hit("match:auto");
+    assert.match(await p.locator('[data-a="match:auto"]').innerText(),/Tắt/);
+    p.once("dialog",d=>d.accept());
+    await hit("match:remove");
+    assert.equal(await p.locator("#reportHistory option").count(),1);
+    assert.equal(await p.locator("#reportPlace").inputValue(),"3");
     assert.deepEqual(errors, []);
     console.log("UI flows passed");
   } catch (e) {

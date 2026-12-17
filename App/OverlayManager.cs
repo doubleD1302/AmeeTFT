@@ -122,6 +122,7 @@ sealed partial class OverlayManager : IDisposable
     public OverlayManager(Shell owner, Storage db, Action<string> notify, J catalog)
     {
         shell = owner; store = db; toast = notify;
+        Archive=new MatchArchive(db);
         data = catalog;
         var pos = db.Read("anchor");
         automatic = db.Read("autoLevel").ValueKind != JsonValueKind.False;
@@ -471,17 +472,20 @@ sealed partial class OverlayManager : IDisposable
             || (selector.IsVisible && foreground == new WindowInteropHelper(selector).Handle)
             || (visible && foreground == new WindowInteropHelper(tips).Handle)
             || (visible && !locked && foreground == new WindowInteropHelper(panel).Handle);
-        if (focused)
+        bool freshPresence=focused || Archive.Current!=null && Environment.TickCount64>=backgroundRead;
+        if (freshPresence)
         {
             GetWindowThreadProcessId(gameWindow, out var pid);
-            focused = gamePid != 0 && pid == gamePid && GetClientRect(gameWindow, out var r) && r.R > 500 && r.B > 300;
+            focused = focused && gamePid != 0 && pid == gamePid && GetClientRect(gameWindow, out var r) && r.R > 500 && r.B > 300;
+            backgroundRead=Environment.TickCount64+1200;
             presence.Refresh(started);
             lastGame = !presence.Available ? "Không xác minh được trận qua TFT.log." :
                 presence.Tockers ? "Thử Thách Của Gà Máy · Alt + Q để bật hoặc tắt bảng." :
                 presence.InGame ? "Trong trận. Nhấn Alt + Q để bật hoặc tắt bảng." : "Đang ở ngoài trận. Overlay đã tắt.";
         }
         UpdatePresence(focused, presence.InGame, presence.Match, presence.Tockers);
-        if (focused && InMatch && presence.UnitUpdates.Count > 0) ObserveUnits(presence.UnitUpdates);
+        if(freshPresence)ReviewLifecycle();
+        if (freshPresence && InMatch && presence.UnitUpdates.Count > 0) ObserveUnits(presence.UnitUpdates);
         int desired = !active ? 0 : 1 | (visible ? 2 : 0) | (labelMode ? 4 : 0) | (tockers ? 8 : 0) | (Scouting ? 16 : 0);
         if (desired != keyMode && main != IntPtr.Zero)
         {

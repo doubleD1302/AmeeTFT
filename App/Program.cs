@@ -204,8 +204,14 @@ sealed partial class Shell : Window
             var m = JsonSerializer.Deserialize<J>(e.WebMessageAsJson);
             switch (m.GetProperty("type").GetString())
             {
-                case "ready": Post(new { type = "init", catalog = catalogs.Current, state = store.Read("profile"), status = overlays.Status, resume = resumeOverlay && !smoke }); break;
-                case "loaded" when !smoke: BrowserReady = true; StartUpdates(); UpdateBrowserMemory(this,EventArgs.Empty); break;
+                case "ready": Post(new { type = "init", catalog = catalogs.Current, state = store.Read("profile"), history=overlays.Archive.History(), status = overlays.Status, resume = resumeOverlay && !smoke }); break;
+                case "loaded" when !smoke: BrowserReady = true; StartUpdates(); UpdateBrowserMemory(this,EventArgs.Empty); ShowPendingReview(); break;
+                case "editReport":
+                    overlays.Archive.Edit(m.GetProperty("id").GetString()!,
+                        m.TryGetProperty("place",out var place) && place.ValueKind==JsonValueKind.Number?place.GetInt32():null,
+                        m.TryGetProperty("remove",out var remove) && remove.ValueKind==JsonValueKind.True);
+                    Post(new{type="reviewSaved",history=overlays.Archive.History()});
+                    break;
                 case "sync" when !smoke: await CheckUpdates(true); break;
                 case "autoUpdate" when !smoke: ChangeUpdates(m); break;
                 case "installUpdate" when !smoke: InstallNow(); break;
@@ -250,6 +256,13 @@ sealed partial class Shell : Window
                     using (var file = File.Create(Path.Combine(Program.Root, "main.png"))) await browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
                     overlays.Test();
                     await overlays.TestLevelReader();
+                    var review=overlays.TestMatchReports();
+                    Post(new{type="matchFinished",gameId=review.Id,open=true,history=overlays.Archive.History()});
+                    await Task.Delay(250);
+                    if(await browser.ExecuteScriptAsync("document.querySelectorAll('.mr-row').length")!="6")
+                        throw new Exception("Automatic match review did not open.");
+                    using(var file=File.Create(Path.Combine(Program.Root,"review.png")))
+                        await browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
                     await browser.ExecuteScriptAsync("document.querySelector('#rail [data-a=\"go:items\"]').click()");
                     overlays.OpenMainComps();
                     await Task.Delay(100);

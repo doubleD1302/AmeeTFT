@@ -17,6 +17,9 @@ sealed class MatchPresence(string? path = null)
     public int TockersMatches { get; private set; }
     public bool InGame { get; private set; }
     public int Match { get; private set; }
+    public string MatchKey => $"{opened.Ticks}-{Match}";
+    public string? CompletedKey {get;private set;}
+    string? awaitingResult;
     public bool Available { get; private set; }
     public Dictionary<string,int> UnitUpdates { get; } = new(StringComparer.Ordinal);
 
@@ -89,7 +92,8 @@ sealed class MatchPresence(string? path = null)
             pendingTockers = true;
             return;
         }
-        if (line.IndexOf("Entering LobbyState[ETFTLobbyState::"u8) >= 0 && line.IndexOf("TFT: [Client]"u8) >= 0)
+        if (line.IndexOf("Entering LobbyState[ETFTLobbyState::"u8) >= 0 &&
+            (line.IndexOf("TFT: [Client]"u8) >= 0 || line.IndexOf("TFT: [Standalone]"u8)>=0))
         {
             if (line.IndexOf("Entering LobbyState[ETFTLobbyState::InGame]"u8) >= 0)
             {
@@ -97,12 +101,21 @@ sealed class MatchPresence(string? path = null)
                 {
                     InGame = true;
                     Match++;
+                    awaitingResult=MatchKey;
                     Tockers = pendingTockers;
                     if (Tockers) TockersMatches++;
                 }
                 pendingTockers = false;
                 return;
             }
+            // Windows TFT can exit InGame first and emit both of these events
+            // on its Standalone lobby in the next log write.
+            if(line.IndexOf("::EndOfGameInterstitial]"u8)>=0 || line.IndexOf("::EndOfGameSummary]"u8)>=0)
+            {
+                if(awaitingResult!=null)CompletedKey=awaitingResult;
+                awaitingResult=null;
+            }
+            else if(line.IndexOf("::Frontend]"u8)>=0)awaitingResult=null;
             EndMatch();
         }
         else if (line.IndexOf("Exiting LobbyState[ETFTLobbyState::InGame]"u8) >= 0 ||
@@ -116,6 +129,7 @@ sealed class MatchPresence(string? path = null)
                 line.IndexOf("[Audio.Event.VO.Unit.StarUp.2Star]"u8) >= 0 ? 2 :
                 line.IndexOf("[Audio.Event.VO.Unit.Purchase]"u8) >= 0 ? 1 : 0;
             int actor = line.IndexOf("Actor[TFTCharacter_"u8);
+            if(actor<0)actor=line.IndexOf("Actor[BP_"u8);
             if (stars == 0 || actor < 0) return;
             var body = line[actor..];
             int start = body.IndexOf(" {DA_"u8), end = body.IndexOf("}]"u8);
@@ -132,6 +146,7 @@ sealed class MatchPresence(string? path = null)
     void Reset()
     {
         EndMatch();
+        awaitingResult=CompletedKey=null;
         Available = false;
         opened = default;
         offset = 0;

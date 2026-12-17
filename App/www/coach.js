@@ -1,4 +1,5 @@
 import { guideSteps, roadmap } from "./roadmap.js";
+import { reportView, reportInput, reportEvent } from "./match-review.js";
 import { fold, styleName, suggestedAugments, makeTeam } from "./core.js";
 import { compCore } from "./comps.js";
 import { eligible,eligibleComps } from "./training.js";
@@ -276,8 +277,9 @@ function selected(ctx){
 export function coachPage(ctx) {
   const { db, btn, h, sel, S, augimg, rank }=ctx;
   revoke();
-  const nav='<div class="lab-nav">'+[[3,"Phòng tập"],[0,"Hỏi đáp & lõi"],[1,"Sau trận"],[4,"Hồ sơ"],[2,"Nhật ký"]]
+  const nav='<div class="lab-nav">'+[[3,"Phòng tập"],[5,"Tổng kết trận"],[0,"Hỏi đáp & lõi"],[1,"Ảnh và video"],[4,"Hồ sơ"],[2,"Nhật ký"]]
     .map(([i,t])=>btn("mode:"+i,t,"",i===mode?"on":"")).join("")+"</div>";
+  if(mode===5)return nav+reportView(ctx);
   if(mode===3||mode===4)return nav+studio(ctx,mode===4);
   const c = selected(ctx);
   if(!c)return nav+"<p>Chưa có giáo án từ hạng B trở lên.</p>";
@@ -393,6 +395,7 @@ function refresh(ctx) {
   $("#coach-content").innerHTML = coachPage(ctx);
 }
 export function coachInput(t, ctx) {
+  if(mode===5 && reportInput(t,ctx,refresh))return;
   if(t.dataset.learn==="incident")return;
   if(t.dataset.learn||t.dataset.amount)return studioInput(t,ctx,refresh);
   if (t.id === "coachComp") {
@@ -421,6 +424,7 @@ export function coachInput(t, ctx) {
   }
 }
 export async function coachEvent(action, b, ctx) {
+  if(action==="match")return reportEvent(b,ctx,refresh,coachTab);
   const { db, S, btn, h, save, toast, send, bridge } = ctx;
   const cur=()=>selected(ctx);
   if(action==="lab"){

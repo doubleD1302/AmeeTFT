@@ -61,6 +61,7 @@ sealed partial class OverlayManager
         cardViews.Clear();
         watchRows=null;
         liveFaces=null;
+        watchDecision=null;
         rosterSummary=rosterCaption=watchLegend=null;
         ResetOfferFilter();
         emptyShops = 0;

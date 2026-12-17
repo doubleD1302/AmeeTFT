@@ -72,7 +72,7 @@ sealed partial class OverlayManager
     }
     void AcceptLevel(int n)
     {
-        if (Scouting)
+        if (Scouting || !Ready)
         {
             if (levels.Observe(n)) RefreshSuggestions();
             return;
@@ -106,7 +106,7 @@ sealed partial class OverlayManager
 
     void ReleaseScanBuffers()
     {
-        foreach(var scan in new[]{itemScan,levelScan,shopScan,augmentScan,roundScan})
+        foreach(var scan in new[]{itemScan,levelScan,shopScan,augmentScan,roundScan,goldScan})
             if(!scan.Busy)scan.Reader.Trim();
         lastShop=default;
     }
@@ -243,14 +243,15 @@ sealed partial class OverlayManager
         if (visible && carouselOpen && CarouselRound && now - lastCarouselSeen > 45000) ToggleCarousel();
         if (shopMarks.IsVisible && now >= shopMarkUntil) shopMarks.Hide();
         PollEquipment(w,h);
-        if ((Scouting || visible && Multiple) && automatic)
+        PollMatchReview(w,h);
+        if ((Scouting || visible && Multiple || Archive.Current!=null && Ready) && automatic)
         {
             var region = labelRegion;
             double ax = levelX, ay = levelY;
             StartScan(levelScan, w, h, missing ? 650 : 340,
                 (window, ocr) => ocr.Read(window, w, h, ax, ay, region), sample =>
                 {
-                    if (!automatic || !(Scouting || visible && Multiple)) return;
+                    if (!automatic || !(Scouting || visible && Multiple || Archive.Current!=null)) return;
                     labelRegion = sample.Region;
                     AcceptLevel(sample.Value);
                     if (levels.Pending) levelScan.Next = 0;
@@ -373,6 +374,9 @@ sealed partial class OverlayManager
                 return await testReader.ReadRegionPixels(buffer, x, y, w, h, scale);
             }
             var levelWords = await ReadStrip(0,height*65/100,width*36/100,height-height*65/100,2);
+            var goldBox=GoldBox(width,height);
+            var wallet=ReadGold(await ReadStrip(goldBox.X,goldBox.Y,goldBox.W,goldBox.H,3));
+            if(!testReader.Unavailable && wallet!=12)throw new Exception("Gold strip mismatch: "+wallet);
             var roundWords = await ReadStrip(width/4,0,width*37/100,height*8/100,width <= 1800 ? 2 : 1);
             int fastHeight=ShopStrip(height);
             async Task<LevelReader.HudWord[][]> ShopRead(int band) =>

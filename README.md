@@ -8,7 +8,13 @@ Bộ cài đã bao gồm .NET. Chọn lối tắt trên màn hình nền hoặc 
 
 ![Bảng hạng đội hình AmeeTFT](previews/0.12.0-tim-kiem/bang-hang.png)
 
-## Overlay 0.21.0
+## Huấn luyện và tổng kết trận 0.22.0
+
+Sau khi TFT chuyển sang màn hình kết quả, **Huấn luyện → Tổng kết trận** tự mở. Chọn kỹ năng để xem điểm từng vòng, hướng xử lý và tiến bộ so với tối đa 5 ván trước cùng bản vá và chế độ. **Luyện lại vòng** đưa tình huống sang Phòng tập. **Đặt mục tiêu luyện** bật lời nhắc trong các ván sau.
+
+Điểm S–D dựa trên mốc luyện tập nội bộ. Amee cần ít nhất 3 vòng có dữ liệu cho mỗi kỹ năng và 3 kỹ năng để tính điểm chung. Thứ hạng do người chơi nhập riêng. Báo cáo lưu cục bộ tối đa 20 ván, bắt đầu từ khi chạy phiên bản này.
+
+## Overlay
 
 Bảng trước khi ghim giữ nguyên các thẻ khi điểm thay đổi, lọc các lần đọc hụt trong shop và đối chiếu tướng đã biết với thanh máu mới. Các vùng HUD dùng chung bộ nhận dạng chữ và tái sử dụng bộ đệm. Khi Windows thiếu bộ nhớ, ứng dụng tự giảm nhịp quét.
 
@@ -26,7 +32,7 @@ AmeeTFT dùng tướng đã ghi nhận, cấp, sao, mốc tộc hệ và trang b
 
 ## Phòng tập 0.14.0
 
-**Huấn luyện** có năm chặng từ đọc khởi đầu đến xoay bài, kèm so lõi, bàn xếp tướng, công thức đồ và ngân sách. Dùng **Sau trận** để ghi lại nhiều mốc, rồi vào **Hồ sơ** để thử quyết định khác và ôn kỹ năng. Xem [cách luyện tập](HUONG_DAN.md#huấn-luyện).
+**Huấn luyện** có năm chặng từ đọc khởi đầu đến xoay bài, kèm so lõi, bàn xếp tướng, công thức đồ và ngân sách. Dùng **Ảnh và video** để ghi lại nhiều mốc, rồi vào **Hồ sơ** để thử quyết định khác và ôn kỹ năng. Xem [cách luyện tập](HUONG_DAN.md#huấn-luyện).
 
 Mục tiêu luyện tập giới hạn ở S, A, B. Bộ lọc xét điều kiện từng biến thể, ưu tiên hạng cao trong các phương án phù hợp và giữ thư viện tra cứu đầy đủ. Xem `App/www/training.js` cho quy tắc, `App/www/studio.js` cho giao diện và `Tests/training.mjs` cho kiểm thử. Tính năng dùng dữ liệu trên máy và tình huống luyện tập, không tự phân tích trận đang chơi.
 

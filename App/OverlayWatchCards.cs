@@ -12,6 +12,7 @@ sealed partial class OverlayManager
     StackPanel? watchRows;
     StackPanel? liveFaces;
     string faceKey="";
+    TextBlock? watchDecision;
     TextBlock? rosterSummary,watchLegend,rosterCaption;
     sealed record CardView(Border Card,TextBlock Score,TextBlock Counts,TextBlock Action,Grid Meter,TextBlock Detail);
     readonly Dictionary<string,CardView> cardViews=[];
@@ -175,6 +176,11 @@ sealed partial class OverlayManager
     void UpdateWatchCards()
     {
         if(watchRows==null)return;
+        if(watchDecision!=null)
+        {
+            watchDecision.Text=liveDecision;
+            watchDecision.Visibility=liveDecision.Length>0?Visibility.Visible:Visibility.Collapsed;
+        }
         int owned=OwnedRoster().Length;
         bool evidence=owned>0 || offers.Length>0;
         UpdateRosterSummary();
@@ -228,6 +234,9 @@ sealed partial class OverlayManager
         liveFaces=new StackPanel{Orientation=Orientation.Horizontal,Cursor=Cursors.Hand,ClipToBounds=true,Height=23};
         liveFaces.MouseLeftButtonDown+=(_,e)=>{e.Handled=true;ShowScoutRoster();};
         column.Children.Add(liveFaces);
+        watchDecision=BodyText(liveDecision,12);
+        watchDecision.Foreground=ColorOf(Amber);
+        column.Children.Add(watchDecision);
         column.Children.Add(scroll);
         UpdateWatchCards();
     }

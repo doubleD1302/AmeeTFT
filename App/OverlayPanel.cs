@@ -576,6 +576,7 @@ sealed partial class OverlayManager
             content.Children.Add(heading);
             content.Children.Add(PositionCard(plan));
             content.Children.Add(EquipmentCard(LiveGear(plan),plan));
+            if(liveDecision.Length>0)content.Children.Add(GuideBlock(BodyText(liveDecision,zoom?14:12)));
         }
         else if (hints.ValueKind == JsonValueKind.Array)
         {

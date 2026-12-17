@@ -31,7 +31,7 @@ sealed partial class OverlayManager
 
     void PollEquipment(int w,int h)
     {
-        if (!(Scouting || visible && Ready) || labelMode || carouselOpen || augmentTracker.Active ||
+        if (!(Scouting || visible && Ready || Archive.Current!=null) || labelMode || carouselOpen || augmentTracker.Active ||
             itemVision is not {} vision || w<h || w>5120 || h>2880 || progressMenu.IsVisible) return;
         int top=h/6, width=w*9/10, height=h*77/100-top;
         StartScan<ItemVision.Reading?>(itemScan,w,h,420,(window,reader) =>
@@ -40,7 +40,7 @@ sealed partial class OverlayManager
             return Task.FromResult(pixels==null?null:vision.Read(pixels,width,top,h));
         }, sample =>
         {
-            if (sample!=null && (Scouting || visible && Ready) && !labelMode && !carouselOpen &&
+            if (sample!=null && (Scouting || visible && Ready || Archive.Current!=null) && !labelMode && !carouselOpen &&
                 !augmentTracker.Active && !progressMenu.IsVisible) ObserveEquipment(sample);
         });
     }

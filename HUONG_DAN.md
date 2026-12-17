@@ -1,6 +1,6 @@
 # AmeeTFT cho Windows
 
-**Bản thử nghiệm 0.21.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
+**Bản thử nghiệm 0.22.0 · Mùa 19 · Bản vá 19.2 · 17/12/2026**
 
 **Khi chưa ghim bài**, bảng **Gợi ý đội hình** bắt đầu với hai hướng chơi từ tier B trở lên. Khi có thêm hướng phù hợp, thẻ mới được thêm bên dưới. Các thẻ cũ giữ nguyên thứ tự khi bạn mua tướng, đổi shop, lên cấp hoặc chọn lõi. Cuộn để xem các thẻ còn lại. Bấm **Ưu tiên** để đến bài được đề xuất, **−** để thu gọn hoặc **Tất cả ↗** để mở thư viện. Danh sách kết thúc khi bạn ghim bài hoặc kết thúc trận.
 
@@ -130,6 +130,30 @@ Nếu không thấy bảng, chọn chế độ cửa sổ không viền và xem 
 
 ## Huấn luyện
 
+### Tổng kết trận
+
+Mở Amee trước khi chơi. Giữ cửa sổ TFT phía trước, để lộ vòng, cấp và số vàng. Khi nhật ký TFT báo kết quả, Amee tự mở **Huấn luyện → Tổng kết trận**. Nút **Tự mở sau trận** chỉ điều khiển việc mở màn hình. Tắt nút này vẫn lưu báo cáo. Chỉ thoát hoặc mất kết nối có thể chưa tạo báo cáo.
+
+- Chọn ván, nhập thứ hạng nếu biết. Amee chưa tự đọc được thứ hạng hoặc lượng máu đã mất. Thứ hạng không ảnh hưởng điểm kỹ năng.
+- Chọn một kỹ năng để xem mốc tính điểm, vòng yếu nhất, chuỗi vòng dưới 60 điểm và lần đầu trở lại từ 75 điểm. Nhấn từng cột trong **Diễn biến** để kiểm tra tướng trên sân, hàng chờ, trang bị và lời nhắc tại vòng đó. Dấu hỏi là tên tướng suy đoán. Dấu gạch ngang chỉ dữ liệu chưa xác nhận.
+- **Luyện lại vòng** đưa tướng, vàng và trang bị đã ghi nhận sang Phòng tập cùng bản vá. Kiểm tra các giá trị giả định trước khi thử. **Đặt mục tiêu luyện** chọn một kỹ năng để Amee nhắc trong các ván sau, đến khi bỏ chọn hoặc đổi mục tiêu.
+- Khi có đủ dữ liệu, Amee đối chiếu tối đa 5 ván trước cùng bản vá và chế độ. Dữ liệu tóm tắt của 20 ván mới nhất được giữ trong SQLite trên máy. Báo cáo không lưu ảnh màn hình hay video. **Xóa ván** xóa báo cáo đã chọn.
+
+Mỗi kỹ năng cần 3 vòng đủ dữ liệu với ít nhất 2 lần quan sát mỗi vòng. Trong trận thường, bỏ giai đoạn 1, vòng đi chợ và vòng quái cuối giai đoạn. Điểm chung là trung bình từ 3 kỹ năng trở lên. S từ 90, A từ 75, B từ 60, C từ 40, D dưới 40. Thang này dùng để tự luyện, độc lập với rank và tier đội hình MetaTFT.
+
+| Kỹ năng | Mốc luyện tập |
+|---|---|
+| Tích lợi tức | 10 vàng tại 2-1, 20 từ 2-5 và 30 từ 3-2 đến 3-6. Bỏ qua vòng dưới mốc nếu vừa lên cấp hoặc nâng sao. |
+| Nhịp lên cấp | So với mốc của giáo án ghim, mỗi cấp chậm trừ 50 điểm. |
+| Ghép trang bị | Từ 2-5, mỗi mảnh dư quá 2 mảnh trừ 25 điểm. |
+| Tuyến trước | Có 1 Đỡ Đòn hoặc Đấu Sĩ ở cấp 3–5, từ cấp 6 cần 2 quân. |
+| Nâng sao | Từ 3-1, một nửa số tướng nhận diện trên sân đạt 2 sao trở lên. Bỏ vòng thiếu dữ liệu sao hoặc trùng tướng. |
+| Khớp giáo án | Tỷ lệ tướng trên sân khớp với mẫu đúng cấp của bài ghim. Xoay bài có chủ đích vẫn có thể làm điểm giảm. |
+
+Ba kỹ năng cuối yêu cầu nhận diện ít nhất 80% quân trên sân với tối thiểu 3 quân, thiếu tối đa một quân so với cấp. Chế độ Gà Máy bỏ qua tích lợi tức và nhịp lên cấp. Khi đọc thiếu vòng hoặc tắt nhận diện cấp, một số kỹ năng có thể để trống.
+
+### Các chế độ luyện tập khác
+
 **Phòng tập** dùng tình huống giả định trước trận. Bạn có thể bắt đầu từ một đề có sẵn, bốc đề hoặc tự dựng. Bấm biểu tượng huấn luyện trong giáo án hạng S, A hoặc B để tập thẳng khung của giáo án đó.
 
 1. **Đọc bài**. Chọn tướng, kể cả bản sao, rồi chọn linh kiện còn dư và đồ hoàn chỉnh. Bấm ảnh để bỏ. Các tín hiệu gồm số tướng trùng với khung đầu và cuối, cặp tướng, trang bị ghép được và điều kiện lõi hoặc ấn. Nhóm có tín hiệu rõ được lọc trước. Trong nhóm phù hợp, ưu tiên hạng S rồi A rồi B, sau đó xét độ khớp và cỡ mẫu. Khi không có tín hiệu, danh sách chỉ phản ánh hạng chung. Cùng carry có thể có nhiều biến thể.
@@ -138,12 +162,12 @@ Nếu không thấy bảng, chọn chế độ cửa sổ không viền và xem 
 4. **Vàng & trang bị**. Nhập ngân sách và chi phí dự kiến, bấm Tính lại ngân sách. Ghép hoặc tách thử từng món trong bài tập. Một linh kiện chỉ được dùng một lần. Tách thử không có nghĩa là có thể tách đồ trong trận.
 5. **Xoay bài**. Chọn vấn đề quan sát được và điền máu, số bản sao, vàng. So tướng giữ được, tướng phải mua, đồ dùng lại và mốc hệ giảm. Chi phí ước tính cho một bản mỗi tướng mới, chưa tính nâng sao, tiền bán và chi phí tìm tướng. Dấu hiệu rủi ro là quy tắc luyện tập, không dự đoán kết quả trận.
 
-**Sau trận**. Dừng video hoặc xem ảnh ở từng vòng, xác nhận dữ kiện rồi bấm Ghi mốc vào hồ sơ. Thêm một vòng khác để so dòng thời gian. Bấm Thử lại để đưa dữ kiện đã ghi vào phòng tập. Các giá trị chưa biết dùng giả định có thể sửa. Kết thúc trận này trước khi ghi trận khác.
+**Ảnh và video**. Dừng video hoặc xem ảnh ở từng vòng, xác nhận dữ kiện rồi bấm Ghi mốc vào hồ sơ. Thêm một vòng khác để so dòng thời gian. Bấm Thử lại để đưa dữ kiện đã ghi vào phòng tập. Các giá trị chưa biết dùng giả định có thể sửa. Kết thúc trận này trước khi ghi trận khác.
 
 **Hồ sơ** ghi tối đa 100 lượt gần nhất trên máy, gồm câu trả lời, quyết định đã lưu và mốc trận. Mục này gợi ý kỹ năng cần ôn theo lỗi và vấn đề bạn ghi nhận. Có thể chơi lại từng mốc, đổi lựa chọn hoặc xóa lượt. **Nhật ký** lưu riêng các buổi hỏi đáp đã chọn lưu.
 
 - **Hỏi đáp & lõi** cho phép chọn bài, thử các câu hỏi như “Cần ghép đồ gì?” hoặc “Nên roll ở cấp nào?” và so sánh ba lõi. Bộ phân loại văn bản tiếng Việt chạy cục bộ bằng TF-IDF và k láng giềng gần nhất. Lời giải dựa trên dữ liệu tra cứu và mẫu chuyên môn cho bảy chủ đề. Bản này chưa dùng mô hình ngôn ngữ sinh văn bản.
-- **Sau trận** cho phép mở ảnh PNG, JPEG, WebP hoặc video MP4, WebM có codec được hỗ trợ. Dừng tại khung cần phân tích rồi bấm **Đọc chữ trên ảnh**. Windows OCR thử đọc chữ và điền vòng. Kiểm tra lại rồi nhập vàng, máu, cấp và lõi nếu biết. Phần xem lại chưa nhận diện toàn bộ video hoặc cửa hàng từ ảnh đã lưu.
+- **Ảnh và video** cho phép mở ảnh PNG, JPEG, WebP hoặc video MP4, WebM có codec được hỗ trợ. Dừng tại khung cần phân tích rồi bấm **Đọc chữ trên ảnh**. Windows OCR thử đọc chữ và điền vòng. Kiểm tra lại rồi nhập vàng, máu, cấp và lõi nếu biết. Phần xem lại chưa nhận diện toàn bộ video hoặc cửa hàng từ ảnh đã lưu.
 - Chọn **Lưu vào nhật ký** để lưu bài tập và phần phân tích. Ảnh hoặc video gốc không được lưu trong cơ sở dữ liệu. Khi nhận diện cấp, cửa hàng, lõi và trang bị, ảnh vùng HUD chỉ được xử lý trong bộ nhớ trên máy, không được lưu hoặc gửi đi. Ứng dụng không đọc bộ nhớ game hoặc thao tác thay người chơi.
 
 ## Nguồn và giới hạn
